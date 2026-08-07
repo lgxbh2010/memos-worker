@@ -3,7 +3,7 @@
 <head>
 	<meta charset="UTF-8"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-	<title>Docs</title>
+	<title>文档</title>
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 	<link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.bubble.css" rel="stylesheet">
 	<link id="light-theme-link" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs.min.css">
@@ -250,10 +250,10 @@
 <div class="app-container">
 	<aside id="sidebar-left">
 		<div class="sidebar-header">
-			<h2>Docs</h2>
+			<h2>文档</h2>
 			<div class="sidebar-actions">
-				<button id="new-note-btn" title="Create Doc"><i class="fas fa-file-alt"></i></button>
-				<button id="new-folder-btn" title="Create Folder"><i class="fas fa-folder-plus"></i></button>
+				<button id="new-note-btn" title="新建文档"><i class="fas fa-file-alt"></i></button>
+				<button id="new-folder-btn" title="新建文件夹"><i class="fas fa-folder-plus"></i></button>
 			</div>
 		</div>
 		<div id="file-tree-container"><ul id="file-tree"></ul></div>
@@ -263,20 +263,20 @@
 		<div id="editor"><!-- Quill editor mounts here --></div>
 		<div id="editor-actions">
 			<button id="theme-toggle-btn" class="action-btn" title="Toggle Theme"><i class="fas fa-moon"></i></button>
-			<button id="save-btn" disabled><i class="fas fa-save"></i> Save</button>
-			<a href="/" class="action-btn" title="Back to Home" target="_blank"><i class="fas fa-arrow-up-right-from-square"></i></a>
+			<button id="save-btn" disabled><i class="fas fa-save"></i> 保存</button>
+			<a href="/" class="action-btn" title="返回首页" target="_blank"><i class="fas fa-arrow-up-right-from-square"></i></a>
 		</div>
 	</main>
 	<div class="resizer" id="resizer-right"></div>
 	<aside id="sidebar-right">
-		<div class="sidebar-header"><h2>Outline</h2></div>
+		<div class="sidebar-header"><h2>大纲</h2></div>
 		<div id="outline-container"></div>
 	</aside>
 </div>
 <div id="context-menu">
-	<button id="ctx-rename-btn"><i class="fas fa-edit"></i> Rename</button>
-	<button id="ctx-move-btn" disabled><i class="fas fa-arrows-alt"></i> Move (Drag & Drop)</button>
-	<button id="ctx-delete-btn"><i class="fas fa-trash-alt"></i> Delete</button>
+	<button id="ctx-rename-btn"><i class="fas fa-edit"></i> 重命名</button>
+	<button id="ctx-move-btn" disabled><i class="fas fa-arrows-alt"></i> 移动（拖拽）</button>
+	<button id="ctx-delete-btn"><i class="fas fa-trash-alt"></i> 删除</button>
 </div>
 <div id="editor-loader" class="hidden"><div class="spinner"></div></div>
 
@@ -476,7 +476,7 @@
 				headings.push({ level, text, id });
 			});
 			if (headings.length === 0) {
-				outlineContainer.innerHTML = '<p style="text-align: center; color: var(--text-muted-color); font-size: 14px; padding: 20px;">No headings found.</p>';
+				outlineContainer.innerHTML = '<p style="text-align: center; color: var(--text-muted-color); font-size: 14px; padding: 20px;">未找到标题。</p>';
 				return;
 			}
 			const outlineHtml = `<ul>${headings.map(h => `<li class="outline-item outline-item-h${h.level}"><a href="#${h.id}">${h.text}</a></li>`).join('')}</ul>`;
@@ -870,7 +870,7 @@
 			await refreshFileTree();
 			const firstFile = flatNodes.find(node => node.type === 'file');
 			if (firstFile) await loadNote(firstFile.id);
-			else { quill.root.innerHTML = '<h1>NO docs</h1><p>Create a new note to get started.</p>'; setEditorEditable(false); }
+			else { quill.root.innerHTML = '<h1>暂无文档</h1><p>新建笔记开始使用。</p>'; setEditorEditable(false); }
 		}
 		async function loadNote(noteId) {
 			if (!noteId || noteId === activeNoteId) return;
