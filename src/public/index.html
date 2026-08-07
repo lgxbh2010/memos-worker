@@ -3830,12 +3830,12 @@
 			const header = document.createElement('div');
 			header.className = 'calendar-header';
 			header.innerHTML = `
-                <button id='calendar-prev' class='calendar-nav-btn' title='Previous month'>◄</button>
-                <span id='calendar-month-year'>${this.currentDate.toLocaleString('en-US', {
+                <button id='calendar-prev' class='calendar-nav-btn' title='上个月'>◄</button>
+                <span id='calendar-month-year'>${this.currentDate.toLocaleString('zh-CN', {
 				month: 'long',
 				year: 'numeric'
 			})}</span>
-                <button id='calendar-next' class='calendar-nav-btn' title='Next month'>►</button>
+                <button id='calendar-next' class='calendar-nav-btn' title='下个月'>►</button>
             `;
 			this.container.appendChild(header);
 			const nextMonthBtn = document.getElementById('calendar-next');
@@ -3846,7 +3846,7 @@
 
 			const grid = document.createElement('div');
 			grid.className = 'calendar-grid';
-			const dayNames = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+			const dayNames = ['日', '一', '二', '三', '四', '五', '六'];
 			dayNames.forEach(name => {
 				const dayNameEl = document.createElement('div');
 				dayNameEl.className = 'calendar-day-name';
@@ -4796,7 +4796,7 @@
 
 		const groupedByMonth = attachmentsState.allData.reduce((acc, item) => {
 			const date = new Date(item.timestamp);
-			const monthKey = date.toLocaleString('en-US', { year: 'numeric', month: 'long' });
+			const monthKey = date.toLocaleString('zh-CN', { year: 'numeric', month: 'long' });
 			if (!acc[monthKey]) acc[monthKey] = [];
 			acc[monthKey].push(item);
 			return acc;
@@ -4816,7 +4816,7 @@
 		// 只将新获取的数据项添加到对应的网格中
 		filteredData.forEach(item => {
 			const date = new Date(item.timestamp);
-			const monthKey = date.toLocaleString('en-US', { year: 'numeric', month: 'long' });
+			const monthKey = date.toLocaleString('zh-CN', { year: 'numeric', month: 'long' });
 			const gridEl = document.getElementById(`month-${monthKey.replace(/\s/g, '-')}`).querySelector('.attachments-grid');
 			const itemLink = document.createElement('a');
 			itemLink.dataset.noteId = item.noteId;
