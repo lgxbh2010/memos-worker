@@ -12,10 +12,17 @@ import {
   Settings,
   Star,
   Sun,
+  Type,
   X,
 } from 'lucide-react';
 import type { Stats, TagInfo, TimelineData, UserSettings } from '../types/memo';
-import type { ResolvedTheme } from '../lib/theme';
+import {
+  FONT_OPTIONS,
+  PALETTE_OPTIONS,
+  type FontStyle,
+  type PaletteId,
+  type ResolvedTheme,
+} from '../lib/theme';
 
 export type NavView = 'all' | 'favorites' | 'archived' | 'attachments';
 
@@ -33,7 +40,11 @@ interface SidebarProps {
   timeline: TimelineData;
   settings: UserSettings | null;
   resolvedTheme: ResolvedTheme;
+  palette: PaletteId;
+  fontStyle: FontStyle;
   onToggleTheme: () => void;
+  onChangePalette: (palette: PaletteId) => void;
+  onCycleFontStyle: () => void;
   onOpenSearch: () => void;
   onOpenSettings: () => void;
   onLogout: () => void;
@@ -62,7 +73,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   timeline,
   settings,
   resolvedTheme,
+  palette,
+  fontStyle,
   onToggleTheme,
+  onChangePalette,
+  onCycleFontStyle,
   onOpenSearch,
   onOpenSettings,
   onLogout,
@@ -73,11 +88,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const showHeatmap = settings?.showHeatmap !== false;
   const showTags = settings?.showTags !== false;
 
-  // Build 15 weeks (105 days) aligned to Sunday..Saturday columns
   const heatmapColumns = useMemo(() => {
     const today = new Date();
-    const endDow = today.getDay(); // 0=Sun..6=Sat
-    const totalCols = 15;
+    const endDow = today.getDay();
+    const totalCols = 12;
     const totalDays = (totalCols - 1) * 7 + (endDow + 1);
     const startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (totalDays - 1));
 
@@ -110,8 +124,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const activeCount = heatmapColumns
       .flat()
       .filter((c) => !c.isFuture && c.count > 0).length;
-    return `近 15 周活跃 ${activeCount} 天`;
+    return `${activeCount} 天有记录`;
   }, [heatmapColumns]);
+
+  const activeFontMeta = FONT_OPTIONS.find((f) => f.id === fontStyle) || FONT_OPTIONS[0];
 
   const handleNav = (view: NavView) => {
     onSelectView(view);
@@ -125,27 +141,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="sidebar-header">
           <div className="brand">
             <span className="brand-mark">
-              <BookText size={14} strokeWidth={1.8} />
+              <BookText size={13.5} strokeWidth={1.8} />
             </span>
             <span>Memos</span>
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            style={{ display: open ? 'inline-flex' : undefined }}
-            onClick={onClose}
-            aria-label="收起侧边栏"
-            title="收起"
-          >
-            {open && <X size={16} />}
-          </button>
+          {open && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onClose}
+              aria-label="收起侧边栏"
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
 
         <div className="sidebar-scroll">
           <button type="button" className="search-trigger" onClick={onOpenSearch}>
             <span className="search-trigger-left">
-              <Search size={14} strokeWidth={1.7} />
-              <span>搜索笔记与文件...</span>
+              <Search size={13.5} strokeWidth={1.7} />
+              <span>搜索…</span>
             </span>
             <kbd className="kbd">⌘K</kbd>
           </button>
@@ -161,8 +177,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
             >
               <span className="nav-item-left">
-                <Inbox size={15} strokeWidth={1.65} />
-                <span className="nav-item-label">全部笔记</span>
+                <Inbox size={14.5} strokeWidth={1.65} />
+                <span className="nav-item-label">全部随记</span>
               </span>
               {stats && <span className="nav-count">{stats.memos}</span>}
             </button>
@@ -174,8 +190,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => handleNav('favorites')}
               >
                 <span className="nav-item-left">
-                  <Star size={15} strokeWidth={1.65} />
-                  <span className="nav-item-label">我的收藏</span>
+                  <Star size={14.5} strokeWidth={1.65} />
+                  <span className="nav-item-label">收藏</span>
                 </span>
               </button>
             )}
@@ -187,8 +203,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => handleNav('archived')}
               >
                 <span className="nav-item-left">
-                  <Archive size={15} strokeWidth={1.65} />
-                  <span className="nav-item-label">归档箱</span>
+                  <Archive size={14.5} strokeWidth={1.65} />
+                  <span className="nav-item-label">归档</span>
                 </span>
               </button>
             )}
@@ -199,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => handleNav('attachments')}
             >
               <span className="nav-item-left">
-                <FileStack size={15} strokeWidth={1.65} />
+                <FileStack size={14.5} strokeWidth={1.65} />
                 <span className="nav-item-label">图片与附件</span>
               </span>
             </button>
@@ -207,18 +223,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {showDocs && (
               <a href="/docs.html" className="nav-item">
                 <span className="nav-item-left">
-                  <BookOpen size={15} strokeWidth={1.65} />
-                  <span className="nav-item-label">长文档知识库</span>
+                  <BookOpen size={14.5} strokeWidth={1.65} />
+                  <span className="nav-item-label">长文档库</span>
                 </span>
               </a>
             )}
           </nav>
 
           {showHeatmap && (
-            <div className="heatmap-card">
+            <div className="heatmap-section">
               <div className="heatmap-header">
-                <span>记录热力图</span>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                <span>近 12 周</span>
+                <span className="mono" style={{ fontSize: 10.5 }}>
                   {activeDaysText}
                 </span>
               </div>
@@ -270,6 +286,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                 ))}
               </div>
+              <div className="heatmap-legend" aria-hidden="true">
+                <span>少</span>
+                <span className="heatmap-legend-box" style={{ background: 'var(--heat-0)' }} />
+                <span className="heatmap-legend-box" style={{ background: 'var(--heat-1)' }} />
+                <span className="heatmap-legend-box" style={{ background: 'var(--heat-2)' }} />
+                <span className="heatmap-legend-box" style={{ background: 'var(--heat-3)' }} />
+                <span className="heatmap-legend-box" style={{ background: 'var(--heat-4)' }} />
+                <span>多</span>
+              </div>
             </div>
           )}
 
@@ -280,8 +305,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {tags.length > 0 && <span className="mono">{tags.length}</span>}
               </div>
               {tags.length === 0 ? (
-                <div style={{ padding: '4px 8px', fontSize: 12, color: 'var(--text-muted)' }}>
-                  正文输入 #标签 自动归类
+                <div style={{ padding: '2px 8px', fontSize: 12, color: 'var(--text-muted)' }}>
+                  写下 #标签 自动生成索引
                 </div>
               ) : (
                 tags.map((tag) => (
@@ -296,7 +321,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }}
                   >
                     <span className="nav-item-left">
-                      <Hash size={14} strokeWidth={1.65} />
+                      <Hash size={13.5} strokeWidth={1.65} />
                       <span className="nav-item-label">{tag.name}</span>
                     </span>
                     <span className="nav-count">{tag.count}</span>
@@ -308,37 +333,65 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div className="sidebar-footer">
-          <span className="stats-pill">
-            {stats ? `${stats.memos} 笔记 · ${stats.tags} 标签` : '加载中'}
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <div className="sidebar-appearance-row">
+            <div className="palette-dots" role="group" aria-label="配色方案">
+              {PALETTE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`palette-dot ${palette === opt.id ? 'active' : ''}`}
+                  style={{ backgroundColor: opt.swatch }}
+                  title={`配色：${opt.label}`}
+                  aria-label={`切换配色为${opt.label}`}
+                  onClick={() => onChangePalette(opt.id)}
+                />
+              ))}
+            </div>
+
             <button
               type="button"
-              className="icon-btn"
-              onClick={onToggleTheme}
-              title={resolvedTheme === 'dark' ? '切换浅色主题' : '切换深色主题'}
-              aria-label="切换主题"
+              className="font-pill-btn"
+              onClick={onCycleFontStyle}
+              title={`当前字体：${activeFontMeta.label}（点击切换）`}
             >
-              {resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              <Type size={11.5} />
+              <span>{activeFontMeta.label}</span>
             </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onOpenSettings}
-              title="偏好设置"
-              aria-label="偏好设置"
-            >
-              <Settings size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn danger"
-              onClick={onLogout}
-              title="退出登录"
-              aria-label="退出登录"
-            >
-              <LogOut size={15} />
-            </button>
+          </div>
+
+          <div className="sidebar-bottom-row">
+            <span className="stats-pill">
+              {stats ? `${stats.memos} 条 · ${stats.tags} 标签` : '同步中'}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onToggleTheme}
+                title={resolvedTheme === 'dark' ? '切换浅色主题' : '切换深色主题'}
+                aria-label="切换主题"
+              >
+                {resolvedTheme === 'dark' ? <Sun size={14.5} /> : <Moon size={14.5} />}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onOpenSettings}
+                title="偏好设置"
+                aria-label="偏好设置"
+              >
+                <Settings size={14.5} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn danger"
+                onClick={onLogout}
+                title="退出登录"
+                aria-label="退出登录"
+              >
+                <LogOut size={14.5} />
+              </button>
+            </div>
           </div>
         </div>
       </aside>

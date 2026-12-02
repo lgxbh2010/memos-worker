@@ -1,0 +1,21 @@
+import{c,r as d,j as i,X as p,C as f}from"./MarkdownBody-DAhOqKJh.js";/**
+ * @license lucide-react v0.511.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const $=[["path",{d:"m15 18-6-6 6-6",key:"1wnfg3"}]],D=c("chevron-left",$);/**
+ * @license lucide-react v0.511.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const M=[["path",{d:"M12 15V3",key:"m9g1x1"}],["path",{d:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",key:"ih7n3h"}],["path",{d:"m7 10 5 5 5-5",key:"brsn70"}]],y=c("download",M);/**
+ * @license lucide-react v0.511.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const m=[["path",{d:"M15 3h6v6",key:"1q9fwt"}],["path",{d:"M10 14 21 3",key:"gplh6r"}],["path",{d:"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",key:"a6xqqp"}]],F=c("external-link",m);/**
+ * @license lucide-react v0.511.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const w=[["path",{d:"M13.234 20.252 21 12.3",key:"1cbrk9"}],["path",{d:"m16 6-8.414 8.586a2 2 0 0 0 0 2.828 2 2 0 0 0 2.828 0l8.414-8.586a4 4 0 0 0 0-5.656 4 4 0 0 0-5.656 0l-8.415 8.585a6 6 0 1 0 8.486 8.486",key:"1pkts6"}]],b=c("paperclip",w);function v(n){const t=Date.now(),e=Math.floor((t-n)/1e3);if(e<60)return"刚刚";const a=Math.floor(e/60);if(a<60)return`${a} 分钟前`;const l=Math.floor(a/60);if(l<24)return`${l} 小时前`;const o=new Date(n),r=new Date(t),s=u=>String(u).padStart(2,"0"),h=`${s(o.getHours())}:${s(o.getMinutes())}`,g=new Date(r.getFullYear(),r.getMonth(),r.getDate()-1);return o.getFullYear()===g.getFullYear()&&o.getMonth()===g.getMonth()&&o.getDate()===g.getDate()?`昨天 ${h}`:o.getFullYear()===r.getFullYear()?`${s(o.getMonth()+1)}-${s(o.getDate())} ${h}`:`${o.getFullYear()}-${s(o.getMonth()+1)}-${s(o.getDate())}`}function x(n){const t=new Date(n),e=new Date,a=s=>String(s).padStart(2,"0"),l=`${a(t.getHours())}:${a(t.getMinutes())}`;if(t.getFullYear()===e.getFullYear()&&t.getMonth()===e.getMonth()&&t.getDate()===e.getDate())return`今天 ${l}`;const r=new Date(e.getFullYear(),e.getMonth(),e.getDate()-1);return t.getFullYear()===r.getFullYear()&&t.getMonth()===r.getMonth()&&t.getDate()===r.getDate()?`昨天 ${l}`:t.getFullYear()===e.getFullYear()?`${t.getMonth()+1}月${t.getDate()}日 · ${l}`:`${t.getFullYear()}年${t.getMonth()+1}月${t.getDate()}日`}function Y(n){const t=new Date(n),e=a=>String(a).padStart(2,"0");return`${t.getFullYear()}-${e(t.getMonth()+1)}-${e(t.getDate())} ${e(t.getHours())}:${e(t.getMinutes())}:${e(t.getSeconds())}`}function j(n){if(!n||n<=0)return"0 B";const t=["B","KB","MB","GB"];let e=0,a=n;for(;a>=1024&&e<t.length-1;)a/=1024,e++;return`${a<10&&e>0?a.toFixed(1):Math.round(a)} ${t[e]}`}function S(n,t,e){const a=new Date(n,t-1,e,0,0,0,0).getTime(),l=new Date(n,t-1,e+1,0,0,0,0).getTime();return{startTimestamp:a,endTimestamp:l}}function T(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Shanghai"}catch{return"Asia/Shanghai"}}const L=({images:n,index:t,onClose:e,onChangeIndex:a})=>{if(d.useEffect(()=>{const o=r=>{r.key==="Escape"&&e(),r.key==="ArrowLeft"&&n.length>1&&a((t-1+n.length)%n.length),r.key==="ArrowRight"&&n.length>1&&a((t+1)%n.length)};return window.addEventListener("keydown",o),()=>window.removeEventListener("keydown",o)},[n.length,t,e,a]),n.length===0)return null;const l=n[t]||n[0];return i.jsxs("div",{className:"lightbox-backdrop",onClick:e,role:"dialog","aria-modal":"true",children:[i.jsx("button",{type:"button",className:"lightbox-close",onClick:e,"aria-label":"关闭预览",children:i.jsx(p,{size:18})}),n.length>1&&i.jsx("button",{type:"button",className:"lightbox-nav prev",onClick:o=>{o.stopPropagation(),a((t-1+n.length)%n.length)},"aria-label":"上一张",children:i.jsx(D,{size:20})}),i.jsx("img",{className:"lightbox-img",src:l,alt:"图片预览",onClick:o=>o.stopPropagation()}),n.length>1&&i.jsx("button",{type:"button",className:"lightbox-nav next",onClick:o=>{o.stopPropagation(),a((t+1)%n.length)},"aria-label":"下一张",children:i.jsx(f,{size:20})})]})};export{y as D,F as E,L,b as P,x as a,Y as b,v as c,S as d,j as f,T as g};

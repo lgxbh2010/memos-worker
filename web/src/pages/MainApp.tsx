@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Hash,
@@ -15,10 +15,17 @@ import type { Note, Stats, TagInfo, TimelineData, UserSettings } from '../types/
 import { api, UnauthorizedError } from '../lib/api';
 import { getDayRangeTimestamps, getLocalTimeZone } from '../lib/time';
 import {
+  applyFontStyle,
+  applyPalette,
   applyTheme,
+  cycleFontStyle,
   cycleThemePreference,
+  getFontStyle,
+  getPalette,
   getThemePreference,
   resolveTheme,
+  type FontStyle,
+  type PaletteId,
   type ResolvedTheme,
   type ThemePreference,
 } from '../lib/theme';
@@ -54,6 +61,8 @@ export const MainApp: React.FC = () => {
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
     resolveTheme(getThemePreference())
   );
+  const [palette, setPalette] = useState<PaletteId>(() => getPalette());
+  const [fontStyle, setFontStyle] = useState<FontStyle>(() => getFontStyle());
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -85,7 +94,19 @@ export const MainApp: React.FC = () => {
     handleThemeChange(next);
   }, [themePref, handleThemeChange]);
 
-  // Listen to system color scheme when preference is 'system'
+  const handleChangePalette = useCallback((next: PaletteId) => {
+    setPalette(applyPalette(next));
+  }, []);
+
+  const handleChangeFontStyle = useCallback((next: FontStyle) => {
+    setFontStyle(applyFontStyle(next));
+  }, []);
+
+  const handleCycleFontStyle = useCallback(() => {
+    const next = cycleFontStyle(fontStyle);
+    handleChangeFontStyle(next);
+  }, [fontStyle, handleChangeFontStyle]);
+
   useEffect(() => {
     if (themePref !== 'system') return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -94,7 +115,6 @@ export const MainApp: React.FC = () => {
     return () => mq.removeEventListener('change', onChange);
   }, [themePref]);
 
-  // Global keyboard shortcuts: Cmd/Ctrl+K
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -196,7 +216,7 @@ export const MainApp: React.FC = () => {
       setTags(t);
       setTimeline(tl);
     } catch {
-      // ignore background refresh error
+      // ignore
     }
   };
 
@@ -243,6 +263,52 @@ export const MainApp: React.FC = () => {
     }, 60);
   };
 
+  const todayHeaderStr = useMemo(() => {
+    const d = new Date();
+    const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${weekdays[d.getDay()]}`;
+  }, []);
+
+  const groupedTimelineItems = useMemo(() => {
+    type Entry =
+      | { kind: 'divider'; key: string; label: string }
+      | { kind: 'note'; note: Note; lastInGroup: boolean };
+
+    const raw: Entry[] = [];
+    let lastGroup = '';
+    let hasPinnedDivider = false;
+
+    notes.forEach((note, idx) => {
+      const nextNote = notes[idx + 1];
+      if (note.is_pinned) {
+        if (!hasPinnedDivider) {
+          raw.push({ kind: 'divider', key: 'div-pinned', label: '置顶笔记' });
+          hasPinnedDivider = true;
+        }
+        const lastInGroup = !nextNote || !nextNote.is_pinned;
+        raw.push({ kind: 'note', note, lastInGroup });
+        return;
+      }
+
+      const d = new Date(note.updated_at);
+      const groupLabel = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`;
+      if (groupLabel !== lastGroup) {
+        raw.push({ kind: 'divider', key: `div-${groupLabel}`, label: groupLabel });
+        lastGroup = groupLabel;
+      }
+
+      let lastInGroup = true;
+      if (nextNote && !nextNote.is_pinned) {
+        const nd = new Date(nextNote.updated_at);
+        const nextLabel = `${nd.getFullYear()} 年 ${nd.getMonth() + 1} 月`;
+        lastInGroup = nextLabel !== groupLabel;
+      }
+      raw.push({ kind: 'note', note, lastInGroup });
+    });
+
+    return raw;
+  }, [notes]);
+
   if (authState === 'checking') {
     return (
       <div className="auth-screen">
@@ -268,12 +334,12 @@ export const MainApp: React.FC = () => {
 
   const viewTitle =
     activeView === 'favorites'
-      ? '我的收藏'
+      ? '收藏'
       : activeView === 'archived'
-      ? '归档箱'
+      ? '归档'
       : activeView === 'attachments'
       ? '图片与附件'
-      : '全部笔记';
+      : '随记';
 
   return (
     <div className="app-shell">
@@ -295,7 +361,11 @@ export const MainApp: React.FC = () => {
         timeline={timeline}
         settings={settings}
         resolvedTheme={resolvedTheme}
+        palette={palette}
+        fontStyle={fontStyle}
         onToggleTheme={handleToggleTheme}
+        onChangePalette={handleChangePalette}
+        onCycleFontStyle={handleCycleFontStyle}
         onOpenSearch={() => setCmdOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onLogout={() => void handleLogout()}
@@ -311,7 +381,9 @@ export const MainApp: React.FC = () => {
           >
             <Menu size={18} />
           </button>
-          <span style={{ fontWeight: 600, fontSize: 14.5 }}>{viewTitle}</span>
+          <span className="serif" style={{ fontWeight: 600, fontSize: 16 }}>
+            {viewTitle}
+          </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <button
               type="button"
@@ -333,6 +405,58 @@ export const MainApp: React.FC = () => {
         </header>
 
         <main className="main-content">
+          <div className="page-header">
+            <div className="page-title-block">
+              <h1 className="page-title">{viewTitle}</h1>
+              <p className="page-subtitle">
+                {todayHeaderStr}
+                {stats ? ` · 共 ${stats.memos} 条` : ''}
+              </p>
+            </div>
+
+            {activeView !== 'attachments' && (
+              <div className="page-actions">
+                {mergeMode && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-pill"
+                    disabled={mergeIds.length !== 2}
+                    onClick={() => void handleMergeSelected()}
+                  >
+                    <Merge size={13.5} />
+                    <span>
+                      {mergeIds.length === 2
+                        ? `并入 #${mergeIds[0]}`
+                        : `已选 ${mergeIds.length}/2`}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`btn ${mergeMode ? 'btn-primary' : 'btn-ghost'}`}
+                  onClick={() => {
+                    setMergeMode((v) => !v);
+                    setMergeIds([]);
+                  }}
+                >
+                  <Layers size={13.5} />
+                  <span>{mergeMode ? '退出合并' : '合并'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title="刷新"
+                  onClick={() => {
+                    void loadNotes(1, false);
+                    void refreshSidebarStats();
+                  }}
+                >
+                  <RefreshCw size={14.5} />
+                </button>
+              </div>
+            )}
+          </div>
+
           {activeView === 'all' && !searchQuery && !activeTag && !selectedDate && (
             <Composer
               mode="create"
@@ -353,9 +477,8 @@ export const MainApp: React.FC = () => {
             />
           )}
 
-          <div className="feed-toolbar">
-            <div className="feed-title-group">
-              <h1 className="feed-title">{viewTitle}</h1>
+          {(activeTag || selectedDate || searchQuery) && (
+            <div className="filter-bar">
               {activeTag && (
                 <span className="filter-chip">
                   <Hash size={12} /> {activeTag}
@@ -383,49 +506,7 @@ export const MainApp: React.FC = () => {
                 </span>
               )}
             </div>
-
-            {activeView !== 'attachments' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                {mergeMode && (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={mergeIds.length !== 2}
-                    onClick={() => void handleMergeSelected()}
-                  >
-                    <Merge size={14} />
-                    <span>
-                      {mergeIds.length === 2
-                        ? `将 #${mergeIds[1]} 并入 #${mergeIds[0]}`
-                        : `已选 ${mergeIds.length}/2 条`}
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={`btn ${mergeMode ? 'btn-primary' : 'btn-ghost'}`}
-                  onClick={() => {
-                    setMergeMode((v) => !v);
-                    setMergeIds([]);
-                  }}
-                >
-                  <Layers size={14} />
-                  <span>{mergeMode ? '退出合并' : '合并'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title="刷新"
-                  onClick={() => {
-                    void loadNotes(1, false);
-                    void refreshSidebarStats();
-                  }}
-                >
-                  <RefreshCw size={15} />
-                </button>
-              </div>
-            )}
-          </div>
+          )}
 
           {activeView === 'attachments' ? (
             <AttachmentsView
@@ -436,7 +517,7 @@ export const MainApp: React.FC = () => {
             />
           ) : loadingNotes && notes.length === 0 ? (
             <div className="empty-state">
-              <p>正在加载笔记...</p>
+              <p>正在加载笔记…</p>
             </div>
           ) : notes.length === 0 ? (
             <div className="empty-state">
@@ -448,53 +529,64 @@ export const MainApp: React.FC = () => {
             </div>
           ) : (
             <div className="memo-list">
-              {notes.map((note) => (
-                <MemoCard
-                  key={note.id}
-                  note={note}
-                  tags={tags}
-                  settings={settings}
-                  mergeMode={mergeMode}
-                  mergeSelected={mergeIds.includes(note.id)}
-                  onToggleMergeSelect={handleToggleMergeSelect}
-                  onTagClick={(tag) => {
-                    setActiveView('all');
-                    setActiveTag(tag);
-                  }}
-                  onImageClick={(src, all) =>
-                    setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
-                  }
-                  onNoteUpdated={(updated) => {
-                    setNotes((prev) => {
-                      const replaced = prev.map((n) => (n.id === updated.id ? updated : n));
-                      return [...replaced].sort((a, b) => {
-                        const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
-                        if (pinDiff !== 0) return pinDiff;
-                        return b.updated_at - a.updated_at;
-                      });
-                    });
-                    void refreshSidebarStats();
-                  }}
-                  onNoteDeleted={(id) => {
-                    setNotes((prev) => prev.filter((n) => n.id !== id));
-                    void refreshSidebarStats();
-                  }}
-                  onOpenShare={(n) => setShareTarget(n)}
-                  onNotify={notify}
-                />
-              ))}
+              {groupedTimelineItems.map((entry) =>
+                entry.kind === 'divider' ? (
+                  <div key={entry.key} className="month-divider">
+                    <span>{entry.label}</span>
+                  </div>
+                ) : (
+                  <div
+                    key={entry.note.id}
+                    className={`timeline-item ${entry.lastInGroup ? 'last-in-group' : ''}`}
+                  >
+                    <span className="timeline-dot" aria-hidden="true" />
+                    <MemoCard
+                      note={entry.note}
+                      tags={tags}
+                      settings={settings}
+                      mergeMode={mergeMode}
+                      mergeSelected={mergeIds.includes(entry.note.id)}
+                      onToggleMergeSelect={handleToggleMergeSelect}
+                      onTagClick={(tag) => {
+                        setActiveView('all');
+                        setActiveTag(tag);
+                      }}
+                      onImageClick={(src, all) =>
+                        setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+                      }
+                      onNoteUpdated={(updated) => {
+                        setNotes((prev) => {
+                          const replaced = prev.map((n) => (n.id === updated.id ? updated : n));
+                          return [...replaced].sort((a, b) => {
+                            const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+                            if (pinDiff !== 0) return pinDiff;
+                            return b.updated_at - a.updated_at;
+                          });
+                        });
+                        void refreshSidebarStats();
+                      }}
+                      onNoteDeleted={(id) => {
+                        setNotes((prev) => prev.filter((n) => n.id !== id));
+                        void refreshSidebarStats();
+                      }}
+                      onOpenShare={(n) => setShareTarget(n)}
+                      onNotify={notify}
+                    />
+                  </div>
+                )
+              )}
             </div>
           )}
 
           {activeView !== 'attachments' && hasMore && (
             <button
               type="button"
-              className="btn"
+              className="btn btn-pill"
               style={{ alignSelf: 'center' }}
               disabled={loadingNotes}
               onClick={() => void loadNotes(page + 1, true)}
             >
-              {loadingNotes ? '加载中...' : '加载更多笔记'}
+              {loadingNotes ? '加载中…' : '加载更多笔记'}
             </button>
           )}
         </main>
@@ -535,7 +627,11 @@ export const MainApp: React.FC = () => {
         open={settingsOpen}
         settings={settings}
         themePref={themePref}
+        palette={palette}
+        fontStyle={fontStyle}
         onChangeThemePref={handleThemeChange}
+        onChangePalette={handleChangePalette}
+        onChangeFontStyle={handleChangeFontStyle}
         onClose={() => setSettingsOpen(false)}
         onSave={async (next) => {
           await api.saveSettings(next);

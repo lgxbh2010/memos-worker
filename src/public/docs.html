@@ -8,8 +8,21 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://s1.hdslb.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css"
       rel="stylesheet"
     />
     <script>
@@ -21,14 +34,19 @@
               ? 'dark'
               : 'light'
             : saved;
-        document.documentElement.setAttribute('data-theme', resolved);
+        var palette = localStorage.getItem('memos-palette') || 'jade';
+        var font = localStorage.getItem('memos-font') || 'sans';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', resolved);
+        root.setAttribute('data-palette', palette);
+        root.setAttribute('data-font', font);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/docs-CVp1qcrC.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/MarkdownBody-xI1CbOvm.js">
-    <link rel="modulepreload" crossorigin href="/assets/Toast-CGPm6Kig.js">
-    <link rel="modulepreload" crossorigin href="/assets/file-text-7ZYOTDA0.js">
-    <link rel="stylesheet" crossorigin href="/assets/MarkdownBody-BxgYBpgU.css">
+    <script type="module" crossorigin src="/assets/docs-CaNG0cUt.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/MarkdownBody-DAhOqKJh.js">
+    <link rel="modulepreload" crossorigin href="/assets/Toast-LSr2eKut.js">
+    <link rel="modulepreload" crossorigin href="/assets/file-text-F8S05rMx.js">
+    <link rel="stylesheet" crossorigin href="/assets/MarkdownBody-CMO7Fa38.css">
   </head>
   <body>
     <div id="root"></div>

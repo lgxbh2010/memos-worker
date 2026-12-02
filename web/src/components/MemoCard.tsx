@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   Link2,
+  MoreHorizontal,
   Paperclip,
   Pencil,
   Pin,
@@ -15,7 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { Note, TagInfo, UserSettings } from '../types/memo';
-import { formatBytes, formatFullTime, formatRelativeTime } from '../lib/time';
+import { formatBytes, formatCardTime, formatFullTime } from '../lib/time';
 import { toggleTaskAtIndex } from '../lib/markdown';
 import { api } from '../lib/api';
 import { Composer } from './Composer';
@@ -51,10 +52,12 @@ export const MemoCard: React.FC<MemoCardProps> = ({
   onNotify,
 }) => {
   const [editing, setEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [needsCollapse, setNeedsCollapse] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const menuWrapRef = useRef<HTMLDivElement>(null);
 
   const isPinned = Boolean(note.is_pinned);
   const isFavorited = Boolean(note.is_favorited);
@@ -74,7 +77,29 @@ export const MemoCard: React.FC<MemoCardProps> = ({
     }
   }, [note.content, truncationEnabled, editing]);
 
+  useEffect(() => {
+    if (!menuOpen) {
+      setConfirmDelete(false);
+      return;
+    }
+    const handleOutside = (e: MouseEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [menuOpen]);
+
   const handleTogglePin = async () => {
+    setMenuOpen(false);
     try {
       const updated = await api.updateNote(note.id, { isPinned: !isPinned });
       onNoteUpdated(updated);
@@ -85,6 +110,7 @@ export const MemoCard: React.FC<MemoCardProps> = ({
   };
 
   const handleToggleFav = async () => {
+    setMenuOpen(false);
     try {
       const updated = await api.updateNote(note.id, { isFavorited: !isFavorited });
       onNoteUpdated(updated);
@@ -95,6 +121,7 @@ export const MemoCard: React.FC<MemoCardProps> = ({
   };
 
   const handleToggleArchive = async () => {
+    setMenuOpen(false);
     try {
       await api.updateNote(note.id, { isArchived: !isArchived });
       onNoteDeleted(note.id);
@@ -105,6 +132,7 @@ export const MemoCard: React.FC<MemoCardProps> = ({
   };
 
   const handleDelete = async () => {
+    setMenuOpen(false);
     try {
       await api.deleteNote(note.id);
       onNoteDeleted(note.id);
@@ -164,102 +192,114 @@ export const MemoCard: React.FC<MemoCardProps> = ({
             />
           )}
           <time dateTime={new Date(note.updated_at).toISOString()} title={formatFullTime(note.updated_at)}>
-            {formatRelativeTime(note.updated_at)}
+            {formatCardTime(note.updated_at)}
           </time>
           {isPinned && (
             <span className="memo-badge pin">
-              <Pin size={11} /> 置顶
+              <Pin size={10} /> 置顶
             </span>
           )}
           {isFavorited && (
             <span className="memo-badge fav">
-              <Star size={11} /> 收藏
+              <Star size={10} /> 收藏
             </span>
           )}
         </div>
 
-        <div className="memo-actions">
-          {!editing && (
-            <>
-              <button
-                type="button"
-                className="icon-btn"
-                title="编辑"
-                onClick={() => setEditing(true)}
-              >
-                <Pencil size={14} />
-              </button>
-              {settings?.enablePinning !== false && (
-                <button
-                  type="button"
-                  className={`icon-btn ${isPinned ? 'pin-active' : ''}`}
-                  title={isPinned ? '取消置顶' : '置顶'}
-                  onClick={() => void handleTogglePin()}
-                >
-                  <Pin size={14} />
-                </button>
-              )}
-              {settings?.showFavorites !== false && (
-                <button
-                  type="button"
-                  className={`icon-btn ${isFavorited ? 'star-active' : ''}`}
-                  title={isFavorited ? '取消收藏' : '收藏'}
-                  onClick={() => void handleToggleFav()}
-                >
-                  <Star size={14} />
-                </button>
-              )}
-              {settings?.enableSharing !== false && (
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title="分享笔记"
-                  onClick={() => onOpenShare(note)}
-                >
-                  <Share2 size={14} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="icon-btn"
-                title="复制 Markdown 原文"
-                onClick={() => void handleCopyMarkdown()}
-              >
-                <Copy size={14} />
-              </button>
-              {settings?.showArchive !== false && (
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title={isArchived ? '恢复笔记' : '归档'}
-                  onClick={() => void handleToggleArchive()}
-                >
-                  {isArchived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-                </button>
-              )}
-              {confirmDelete ? (
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  style={{ height: 26, padding: '0 8px', fontSize: 12 }}
-                  onClick={() => void handleDelete()}
-                  onBlur={() => setConfirmDelete(false)}
-                >
-                  <Check size={12} /> 确认删除
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="icon-btn danger"
-                  title="删除"
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-            </>
-          )}
-        </div>
+        {!editing && (
+          <div
+            ref={menuWrapRef}
+            className={`memo-actions-island ${menuOpen ? 'menu-open' : ''}`}
+          >
+            <button
+              type="button"
+              className="icon-btn"
+              title="复制正文"
+              aria-label="复制正文"
+              onClick={() => void handleCopyMarkdown()}
+            >
+              <Copy size={13.5} strokeWidth={1.7} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title="编辑"
+              aria-label="编辑"
+              onClick={() => {
+                setMenuOpen(false);
+                setEditing(true);
+              }}
+            >
+              <Pencil size={13.5} strokeWidth={1.7} />
+            </button>
+            <button
+              type="button"
+              className={`icon-btn ${menuOpen ? 'active' : ''}`}
+              title="更多操作"
+              aria-label="更多操作"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <MoreHorizontal size={14} strokeWidth={1.8} />
+            </button>
+
+            {menuOpen && (
+              <div className="memo-menu-popover" role="menu">
+                {settings?.enablePinning !== false && (
+                  <button type="button" className="memo-menu-item" onClick={() => void handleTogglePin()}>
+                    <Pin size={14} />
+                    <span>{isPinned ? '取消置顶' : '置顶笔记'}</span>
+                  </button>
+                )}
+                {settings?.showFavorites !== false && (
+                  <button type="button" className="memo-menu-item" onClick={() => void handleToggleFav()}>
+                    <Star size={14} />
+                    <span>{isFavorited ? '取消收藏' : '加入收藏'}</span>
+                  </button>
+                )}
+                {settings?.enableSharing !== false && (
+                  <button
+                    type="button"
+                    className="memo-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenShare(note);
+                    }}
+                  >
+                    <Share2 size={14} />
+                    <span>公开分享</span>
+                  </button>
+                )}
+                {settings?.showArchive !== false && (
+                  <button type="button" className="memo-menu-item" onClick={() => void handleToggleArchive()}>
+                    {isArchived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                    <span>{isArchived ? '移出归档' : '移入归档'}</span>
+                  </button>
+                )}
+                <div className="memo-menu-sep" />
+                {confirmDelete ? (
+                  <button
+                    type="button"
+                    className="memo-menu-item danger"
+                    onClick={() => void handleDelete()}
+                  >
+                    <Check size={14} />
+                    <span>点击确认删除</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="memo-menu-item danger"
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 size={14} />
+                    <span>删除笔记</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {editing ? (

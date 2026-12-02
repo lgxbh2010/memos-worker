@@ -41,7 +41,6 @@ export function renderMarkdown(raw: string): string {
     if (item.task) {
       const idx = taskIndex++;
       const checkedAttr = item.checked ? ' checked' : '';
-      // marked prepends a default checkbox input when task=true; strip any existing checkbox first
       body = body.replace(/<input[^>]*type=["']checkbox["'][^>]*>\s*/i, '');
       return `<li class="task-list-item"><input type="checkbox" class="md-task-checkbox" data-task-index="${idx}"${checkedAttr} /><div>${body}</div></li>`;
     }
@@ -68,11 +67,140 @@ export function renderMarkdown(raw: string): string {
     ADD_ATTR: ['target', 'rel', 'data-copy-code', 'data-task-index', 'data-tag'],
   });
 
-  // Transform #tags only inside text nodes outside <code>, <pre>, <a>
   const container = document.createElement('div');
   container.innerHTML = clean;
+  enhanceStandaloneLinks(container);
   transformTagsInDom(container);
   return container.innerHTML;
+}
+
+function createLinkCard(anchor: HTMLAnchorElement): HTMLAnchorElement | null {
+  const href = anchor.getAttribute('href') || '';
+  if (!/^https?:\/\//i.test(href)) return null;
+
+  const linkText = (anchor.textContent || '').trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(href);
+  } catch {
+    return null;
+  }
+
+  if (linkText !== href && linkText !== parsed.hostname && linkText !== href.replace(/\/$/, '')) {
+    return null;
+  }
+
+  const host = parsed.hostname.replace(/^www\./i, '');
+  const pathStr = `${parsed.pathname}${parsed.search}${parsed.hash}`.replace(/\/$/, '') || '/';
+
+  const card = document.createElement('a');
+  card.className = 'md-link-card';
+  card.href = href;
+  card.target = '_blank';
+  card.rel = 'noopener noreferrer';
+
+  const badge = document.createElement('span');
+  badge.className = 'md-link-badge';
+  badge.textContent = (host[0] || 'L').toUpperCase();
+
+  const meta = document.createElement('span');
+  meta.className = 'md-link-meta';
+
+  const hostEl = document.createElement('span');
+  hostEl.className = 'md-link-host';
+  hostEl.textContent = host;
+
+  const pathEl = document.createElement('span');
+  pathEl.className = 'md-link-path';
+  pathEl.textContent = pathStr === '/' ? href : pathStr;
+
+  meta.appendChild(hostEl);
+  meta.appendChild(pathEl);
+
+  const arrow = document.createElement('span');
+  arrow.className = 'md-link-arrow';
+  arrow.textContent = '↗';
+
+  card.appendChild(badge);
+  card.appendChild(meta);
+  card.appendChild(arrow);
+  return card;
+}
+
+function enhanceStandaloneLinks(root: HTMLElement): void {
+  const paragraphs = Array.from(root.querySelectorAll('p'));
+  for (const p of paragraphs) {
+    if (p.closest('blockquote, li')) continue;
+
+    // Split paragraph children into line segments separated by <br>
+    const segments: Node[][] = [[]];
+    for (const child of Array.from(p.childNodes)) {
+      if (child instanceof HTMLBRElement) {
+        segments.push([]);
+      } else {
+        segments[segments.length - 1].push(child);
+      }
+    }
+
+    const hasLinkCard = segments.some((seg) => {
+      const meaningful = seg.filter(
+        (n) => !(n.nodeType === Node.TEXT_NODE && !(n.nodeValue || '').trim())
+      );
+      return meaningful.length === 1 && meaningful[0] instanceof HTMLAnchorElement && createLinkCard(meaningful[0]) !== null;
+    });
+
+    if (!hasLinkCard) continue;
+
+    const frag = document.createDocumentFragment();
+    let pendingNodes: Node[] = [];
+
+    const flushPending = () => {
+      // Trim leading/trailing <br> or whitespace-only text
+      while (
+        pendingNodes.length > 0 &&
+        (pendingNodes[0] instanceof HTMLBRElement ||
+          (pendingNodes[0].nodeType === Node.TEXT_NODE && !(pendingNodes[0].nodeValue || '').trim()))
+      ) {
+        pendingNodes.shift();
+      }
+      while (
+        pendingNodes.length > 0 &&
+        (pendingNodes[pendingNodes.length - 1] instanceof HTMLBRElement ||
+          (pendingNodes[pendingNodes.length - 1].nodeType === Node.TEXT_NODE &&
+            !(pendingNodes[pendingNodes.length - 1].nodeValue || '').trim()))
+      ) {
+        pendingNodes.pop();
+      }
+      if (pendingNodes.length === 0) return;
+      const newP = document.createElement('p');
+      for (const n of pendingNodes) newP.appendChild(n);
+      frag.appendChild(newP);
+      pendingNodes = [];
+    };
+
+    segments.forEach((seg, segIdx) => {
+      const meaningful = seg.filter(
+        (n) => !(n.nodeType === Node.TEXT_NODE && !(n.nodeValue || '').trim())
+      );
+      const card =
+        meaningful.length === 1 && meaningful[0] instanceof HTMLAnchorElement
+          ? createLinkCard(meaningful[0])
+          : null;
+
+      if (card) {
+        flushPending();
+        frag.appendChild(card);
+      } else {
+        if (pendingNodes.length > 0 && segIdx > 0) {
+          pendingNodes.push(document.createElement('br'));
+        }
+        for (const n of seg) pendingNodes.push(n);
+      }
+    });
+
+    flushPending();
+    p.replaceWith(frag);
+  }
 }
 
 function transformTagsInDom(root: HTMLElement): void {

@@ -1,15 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bold,
   CheckSquare,
-  Code,
   FileCode2,
   Hash,
   ImagePlus,
   Loader2,
   Paperclip,
-  Quote,
-  Send,
   X,
 } from 'lucide-react';
 import type { FileMeta, TagInfo, UserSettings } from '../types/memo';
@@ -58,7 +54,7 @@ export const Composer: React.FC<ComposerProps> = ({
     }
     return initialContent;
   });
-  const [tab, setTab] = useState<'write' | 'preview'>('write');
+  const [previewMode, setPreviewMode] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [filesToDelete, setFilesToDelete] = useState<string[]>([]);
   const [updateTimestamp, setUpdateTimestamp] = useState(true);
@@ -66,11 +62,9 @@ export const Composer: React.FC<ComposerProps> = ({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
-  // #tag autocomplete state
   const [tagQuery, setTagQuery] = useState<{ query: string; start: number; end: number } | null>(null);
   const [tagCursor, setTagCursor] = useState(0);
 
-  // Sync draft in create mode
   useEffect(() => {
     if (mode === 'create') {
       if (content) {
@@ -81,13 +75,12 @@ export const Composer: React.FC<ComposerProps> = ({
     }
   }, [content, mode]);
 
-  // Auto-resize textarea height
   useEffect(() => {
     const el = textareaRef.current;
-    if (!el || tab !== 'write') return;
+    if (!el || previewMode) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, 92), 460)}px`;
-  }, [content, tab, textareaRef]);
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 96), 460)}px`;
+  }, [content, previewMode, textareaRef]);
 
   const filteredTags = useMemo(() => {
     if (!tagQuery) return [];
@@ -150,7 +143,7 @@ export const Composer: React.FC<ComposerProps> = ({
         : await api.uploadImage(file);
       const md = `![${file.name || 'image'}](${res.url})\n`;
       insertAtCursor(md);
-      onNotify('图片已上传并插入正文');
+      onNotify('图片已插入正文');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : '图片上传失败', 'error');
     } finally {
@@ -198,7 +191,7 @@ export const Composer: React.FC<ComposerProps> = ({
   const submitForm = async () => {
     const remainingExisting = existingFiles.filter((f) => !filesToDelete.includes(f.id));
     if (mode === 'create' && !content.trim() && newFiles.length === 0) {
-      onNotify('请输入内容或添加附件', 'error');
+      onNotify('写点什么再发布吧', 'error');
       return;
     }
     if (
@@ -220,7 +213,7 @@ export const Composer: React.FC<ComposerProps> = ({
       if (mode === 'create') {
         setContent('');
         setNewFiles([]);
-        setTab('write');
+        setPreviewMode(false);
         localStorage.removeItem(DRAFT_KEY);
       }
     } finally {
@@ -275,34 +268,17 @@ export const Composer: React.FC<ComposerProps> = ({
       onDragLeave={() => setDragOver(false)}
       onDrop={handleDrop}
     >
-      <div className="composer-tabs">
-        <div className="segmented" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'write'}
-            className={tab === 'write' ? 'active' : ''}
-            onClick={() => setTab('write')}
-          >
-            编辑
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'preview'}
-            className={tab === 'preview' ? 'active' : ''}
-            onClick={() => setTab('preview')}
-          >
-            预览
-          </button>
-        </div>
+      {content.trim().length > 0 && (
+        <button
+          type="button"
+          className="composer-head-toggle"
+          onClick={() => setPreviewMode((v) => !v)}
+        >
+          {previewMode ? '继续编辑' : '预览'}
+        </button>
+      )}
 
-        <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-          {uploadingImage ? '图片上传中...' : '支持 Markdown · 粘贴截图 · ⌘/Ctrl+Enter 发布'}
-        </span>
-      </div>
-
-      {tab === 'write' ? (
+      {!previewMode ? (
         <textarea
           ref={textareaRef}
           className="composer-textarea"
@@ -316,21 +292,17 @@ export const Composer: React.FC<ComposerProps> = ({
           onKeyDown={handleKeyDown}
           placeholder={
             mode === 'create'
-              ? '记录此刻的想法、代码片段或待办（输入 # 添加标签，拖拽或粘贴即可传图）...'
+              ? '记录此刻的想法、片段或待办…（支持 Markdown、粘贴截图与 #标签）'
               : '编辑笔记正文...'
           }
         />
       ) : (
         <div className="composer-preview">
-          {content.trim() ? (
-            <MarkdownBody content={content} />
-          ) : (
-            <span style={{ color: 'var(--text-muted)', fontSize: 13.5 }}>暂无预览内容</span>
-          )}
+          <MarkdownBody content={content} />
         </div>
       )}
 
-      {tagQuery && filteredTags.length > 0 && tab === 'write' && (
+      {tagQuery && filteredTags.length > 0 && !previewMode && (
         <div className="tag-suggest-popover" role="listbox" aria-label="标签补全">
           {filteredTags.map((t, idx) => (
             <button
@@ -387,50 +359,26 @@ export const Composer: React.FC<ComposerProps> = ({
           <button
             type="button"
             className="icon-btn"
-            title="标签 (#)"
+            title="插入标签 (#)"
             onClick={() => insertAtCursor('#', ' ', '标签')}
           >
-            <Hash size={15} />
+            <Hash size={15} strokeWidth={1.7} />
           </button>
           <button
             type="button"
             className="icon-btn"
-            title="加粗"
-            onClick={() => insertAtCursor('**', '**', '加粗文字')}
-          >
-            <Bold size={15} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title="行内代码"
-            onClick={() => insertAtCursor('`', '`', 'code')}
-          >
-            <Code size={15} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title="代码块"
-            onClick={() => insertAtCursor('```\n', '\n```', '代码内容')}
-          >
-            <FileCode2 size={15} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title="待办事项"
+            title="插入待办"
             onClick={() => insertAtCursor('- [ ] ', '', '待办事项')}
           >
-            <CheckSquare size={15} />
+            <CheckSquare size={15} strokeWidth={1.7} />
           </button>
           <button
             type="button"
             className="icon-btn"
-            title="引用"
-            onClick={() => insertAtCursor('> ', '', '引用文本')}
+            title="插入代码块"
+            onClick={() => insertAtCursor('```\n', '\n```', '代码内容')}
           >
-            <Quote size={15} />
+            <FileCode2 size={15} strokeWidth={1.7} />
           </button>
           <button
             type="button"
@@ -439,15 +387,15 @@ export const Composer: React.FC<ComposerProps> = ({
             disabled={uploadingImage}
             onClick={() => imageInputRef.current?.click()}
           >
-            {uploadingImage ? <Loader2 size={15} /> : <ImagePlus size={15} />}
+            {uploadingImage ? <Loader2 size={15} /> : <ImagePlus size={15} strokeWidth={1.7} />}
           </button>
           <button
             type="button"
             className="icon-btn"
-            title="添加非图片附件"
+            title="添加附件"
             onClick={() => fileInputRef.current?.click()}
           >
-            <Paperclip size={15} />
+            <Paperclip size={15} strokeWidth={1.7} />
           </button>
           <input
             ref={imageInputRef}
@@ -473,6 +421,9 @@ export const Composer: React.FC<ComposerProps> = ({
         </div>
 
         <div className="composer-actions">
+          {content.trim().length > 0 && (
+            <span className="char-count">{content.trim().length} 字</span>
+          )}
           {mode === 'edit' && (
             <label
               style={{
@@ -488,6 +439,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 type="checkbox"
                 checked={!updateTimestamp}
                 onChange={(e) => setUpdateTimestamp(!e.target.checked)}
+                style={{ accentColor: 'var(--accent)' }}
               />
               <span>保持原时间</span>
             </label>
@@ -499,12 +451,12 @@ export const Composer: React.FC<ComposerProps> = ({
           )}
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary btn-pill"
             onClick={() => void submitForm()}
             disabled={submitting || uploadingImage}
           >
-            {submitting ? <Loader2 size={14} /> : <Send size={14} />}
-            <span>{mode === 'create' ? '发布' : '保存'}</span>
+            <span>{submitting ? '保存中…' : mode === 'create' ? '发布' : '保存'}</span>
+            <kbd className="kbd">⌘↵</kbd>
           </button>
         </div>
       </div>

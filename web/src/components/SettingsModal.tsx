@@ -1,13 +1,23 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import type { UserSettings } from '../types/memo';
-import type { ThemePreference } from '../lib/theme';
+import {
+  FONT_OPTIONS,
+  PALETTE_OPTIONS,
+  type FontStyle,
+  type PaletteId,
+  type ThemePreference,
+} from '../lib/theme';
 
 interface SettingsModalProps {
   open: boolean;
   settings: UserSettings | null;
   themePref: ThemePreference;
+  palette: PaletteId;
+  fontStyle: FontStyle;
   onChangeThemePref: (pref: ThemePreference) => void;
+  onChangePalette: (palette: PaletteId) => void;
+  onChangeFontStyle: (font: FontStyle) => void;
   onSave: (next: UserSettings) => Promise<void>;
   onClose: () => void;
 }
@@ -16,7 +26,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   settings,
   themePref,
+  palette,
+  fontStyle,
   onChangeThemePref,
+  onChangePalette,
+  onChangeFontStyle,
   onSave,
   onClose,
 }) => {
@@ -48,7 +62,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3 className="modal-title">偏好设置</h3>
+          <h3 className="modal-title">外观与偏好设置</h3>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
             <X size={16} />
           </button>
@@ -56,7 +70,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="modal-body">
           <div className="field" style={{ marginBottom: 0 }}>
-            <label>外观主题</label>
+            <label>明暗模式</label>
             <div style={{ display: 'flex', gap: 6 }}>
               {(
                 [
@@ -70,6 +84,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   className={`btn ${themePref === item.id ? 'btn-primary' : ''}`}
                   onClick={() => onChangeThemePref(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field" style={{ marginBottom: 0 }}>
+            <label>主题配色</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {PALETTE_OPTIONS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`btn ${palette === item.id ? 'btn-primary' : ''}`}
+                  onClick={() => onChangePalette(item.id)}
+                >
+                  <span
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 99,
+                      background: item.swatch,
+                      display: 'inline-block',
+                    }}
+                  />
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field" style={{ marginBottom: 0 }}>
+            <label>阅读字体</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {FONT_OPTIONS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`btn ${fontStyle === item.id ? 'btn-primary' : ''}`}
+                  onClick={() => onChangeFontStyle(item.id)}
                 >
                   {item.label}
                 </button>
