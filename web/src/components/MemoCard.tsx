@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   Link2,
+  Maximize2,
   MoreHorizontal,
   Paperclip,
   Pencil,
@@ -26,6 +27,7 @@ interface MemoCardProps {
   note: Note;
   tags: TagInfo[];
   settings: UserSettings | null;
+  defaultTruncate?: boolean;
   mergeMode: boolean;
   mergeSelected: boolean;
   onToggleMergeSelect: (id: number) => void;
@@ -34,6 +36,7 @@ interface MemoCardProps {
   onNoteUpdated: (note: Note) => void;
   onNoteDeleted: (id: number) => void;
   onOpenShare: (note: Note) => void;
+  onOpenReader?: (note: Note) => void;
   onNotify: (msg: string, kind?: 'info' | 'error') => void;
 }
 
@@ -41,6 +44,7 @@ export const MemoCard: React.FC<MemoCardProps> = ({
   note,
   tags,
   settings,
+  defaultTruncate = false,
   mergeMode,
   mergeSelected,
   onToggleMergeSelect,
@@ -49,6 +53,7 @@ export const MemoCard: React.FC<MemoCardProps> = ({
   onNoteUpdated,
   onNoteDeleted,
   onOpenShare,
+  onOpenReader,
   onNotify,
 }) => {
   const [editing, setEditing] = useState(false);
@@ -62,7 +67,7 @@ export const MemoCard: React.FC<MemoCardProps> = ({
   const isPinned = Boolean(note.is_pinned);
   const isFavorited = Boolean(note.is_favorited);
   const isArchived = Boolean(note.is_archived);
-  const truncationEnabled = Boolean(settings?.enableContentTruncation);
+  const truncationEnabled = defaultTruncate || Boolean(settings?.enableContentTruncation);
 
   useEffect(() => {
     if (!truncationEnabled || editing) {
@@ -70,7 +75,7 @@ export const MemoCard: React.FC<MemoCardProps> = ({
       return;
     }
     const el = bodyRef.current;
-    if (el && el.scrollHeight > 275) {
+    if (el && el.scrollHeight > 290) {
       setNeedsCollapse(true);
     } else {
       setNeedsCollapse(false);
@@ -211,6 +216,20 @@ export const MemoCard: React.FC<MemoCardProps> = ({
             ref={menuWrapRef}
             className={`memo-actions-island ${menuOpen ? 'menu-open' : ''}`}
           >
+            {onOpenReader && (
+              <button
+                type="button"
+                className="icon-btn"
+                title="专注阅读"
+                aria-label="专注阅读"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenReader(note);
+                }}
+              >
+                <Maximize2 size={13} strokeWidth={1.7} />
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn"
@@ -345,13 +364,24 @@ export const MemoCard: React.FC<MemoCardProps> = ({
           </div>
 
           {needsCollapse && (
-            <button
-              type="button"
-              className="expand-btn"
-              onClick={() => setExpanded((v) => !v)}
-            >
-              {expanded ? '收起内容' : '展开全文'}
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+              <button
+                type="button"
+                className="expand-pill-btn"
+                onClick={() => setExpanded((v) => !v)}
+              >
+                {expanded ? '收起内容' : '展开全文'}
+              </button>
+              {!expanded && onOpenReader && (
+                <button
+                  type="button"
+                  className="expand-pill-btn subtle"
+                  onClick={() => onOpenReader(note)}
+                >
+                  大窗阅读
+                </button>
+              )}
+            </div>
           )}
 
           {note.files && note.files.length > 0 && (

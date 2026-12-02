@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
+  Columns2,
   Hash,
   Layers,
+  LayoutGrid,
+  List as ListIcon,
   Menu,
   Merge,
   Moon,
@@ -32,13 +35,60 @@ import {
 import { LoginView } from '../components/LoginView';
 import { Sidebar, type NavView } from '../components/Sidebar';
 import { Composer } from '../components/Composer';
+import { OverviewCard } from '../components/OverviewCard';
 import { MemoCard } from '../components/MemoCard';
+import { SplitView } from '../components/SplitView';
+import { NoteReaderModal } from '../components/NoteReaderModal';
 import { CommandPalette } from '../components/CommandPalette';
 import { AttachmentsView } from '../components/AttachmentsView';
 import { Lightbox } from '../components/Lightbox';
 import { ShareModal } from '../components/ShareModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { ToastStack, type ToastItem } from '../components/Toast';
+
+type LayoutMode = 'masonry' | 'split' | 'stream';
+const LAYOUT_KEY = 'memos-layout';
+
+function getInitialLayout(): LayoutMode {
+  const raw = localStorage.getItem(LAYOUT_KEY);
+  if (raw === 'masonry' || raw === 'split' || raw === 'stream') return raw;
+  return 'masonry';
+}
+
+function getColumnCount(width: number): number {
+  if (width >= 1360) return 3;
+  if (width >= 960) return 2;
+  return 1;
+}
+
+function distributeBalancedColumns(items: Note[], colCount: number): Note[][] {
+  const cols: Note[][] = Array.from({ length: colCount }, () => []);
+  const heights: number[] = Array.from({ length: colCount }, () => 0);
+  if (colCount <= 1) {
+    cols[0] = items;
+    return cols;
+  }
+
+  items.forEach((item, idx) => {
+    // Keep top row strictly left-to-right chronological
+    let targetCol = idx;
+    if (idx >= colCount) {
+      targetCol = 0;
+      for (let c = 1; c < colCount; c++) {
+        if (heights[c] < heights[targetCol]) {
+          targetCol = c;
+        }
+      }
+    }
+    cols[targetCol].push(item);
+    const estContent = Math.min(item.content.length, 460);
+    const estLines = item.content.split('\n').length * 22;
+    const estFiles = (item.files?.length || 0) * 44;
+    heights[targetCol] += 130 + Math.min(estLines, 260) + estContent * 0.35 + estFiles;
+  });
+
+  return cols;
+}
 
 export const MainApp: React.FC = () => {
   const [authState, setAuthState] = useState<'checking' | 'authed' | 'unauthed'>('checking');
@@ -51,6 +101,10 @@ export const MainApp: React.FC = () => {
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<{ year: number; month: number; day: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => getInitialLayout());
+  const [colCount, setColCount] = useState<number>(() =>
+    typeof window !== 'undefined' ? getColumnCount(window.innerWidth) : 3
+  );
 
   const [stats, setStats] = useState<Stats | null>(null);
   const [tags, setTags] = useState<TagInfo[]>([]);
@@ -68,6 +122,7 @@ export const MainApp: React.FC = () => {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<Note | null>(null);
+  const [readerTarget, setReaderTarget] = useState<Note | null>(null);
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
   const [mergeMode, setMergeMode] = useState(false);
   const [mergeIds, setMergeIds] = useState<number[]>([]);
@@ -106,6 +161,28 @@ export const MainApp: React.FC = () => {
     const next = cycleFontStyle(fontStyle);
     handleChangeFontStyle(next);
   }, [fontStyle, handleChangeFontStyle]);
+
+  const handleChangeLayout = useCallback((mode: LayoutMode) => {
+    setLayoutMode(mode);
+    localStorage.setItem(LAYOUT_KEY, mode);
+  }, []);
+
+  useEffect(() => {
+    const updateCols = () => {
+      setColCount(getColumnCount(window.innerWidth));
+    };
+    const mqWide = window.matchMedia('(min-width: 1360px)');
+    const mqMid = window.matchMedia('(min-width: 960px)');
+    window.addEventListener('resize', updateCols);
+    mqWide.addEventListener('change', updateCols);
+    mqMid.addEventListener('change', updateCols);
+    updateCols();
+    return () => {
+      window.removeEventListener('resize', updateCols);
+      mqWide.removeEventListener('change', updateCols);
+      mqMid.removeEventListener('change', updateCols);
+    };
+  }, []);
 
   useEffect(() => {
     if (themePref !== 'system') return;
@@ -263,11 +340,42 @@ export const MainApp: React.FC = () => {
     }, 60);
   };
 
+  const handleNoteUpdated = useCallback((updated: Note) => {
+    setNotes((prev) => {
+      const replaced = prev.map((n) => (n.id === updated.id ? updated : n));
+      return [...replaced].sort((a, b) => {
+        const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+        if (pinDiff !== 0) return pinDiff;
+        return b.updated_at - a.updated_at;
+      });
+    });
+    setReaderTarget((prev) => (prev && prev.id === updated.id ? updated : prev));
+    void refreshSidebarStats();
+  }, []);
+
+  const handleNoteDeleted = useCallback((id: number) => {
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+    setReaderTarget((prev) => (prev && prev.id === id ? null : prev));
+    void refreshSidebarStats();
+  }, []);
+
   const todayHeaderStr = useMemo(() => {
     const d = new Date();
     const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${weekdays[d.getDay()]}`;
   }, []);
+
+  const pinnedNotes = useMemo(() => notes.filter((n) => Boolean(n.is_pinned)), [notes]);
+  const regularNotes = useMemo(() => notes.filter((n) => !Boolean(n.is_pinned)), [notes]);
+
+  const pinnedCols = useMemo(
+    () => distributeBalancedColumns(pinnedNotes, colCount),
+    [pinnedNotes, colCount]
+  );
+  const regularCols = useMemo(
+    () => distributeBalancedColumns(regularNotes, colCount),
+    [regularNotes, colCount]
+  );
 
   const groupedTimelineItems = useMemo(() => {
     type Entry =
@@ -341,6 +449,35 @@ export const MainApp: React.FC = () => {
       ? '图片与附件'
       : '随记';
 
+  const showComposerHero = activeView === 'all' && !searchQuery && !activeTag && !selectedDate;
+  const showOverview = settings?.showHeatmap !== false;
+  const isStreamNarrow = activeView !== 'attachments' && layoutMode === 'stream';
+
+  const renderCard = (note: Note, defaultTruncate: boolean) => (
+    <MemoCard
+      key={note.id}
+      note={note}
+      tags={tags}
+      settings={settings}
+      defaultTruncate={defaultTruncate}
+      mergeMode={mergeMode}
+      mergeSelected={mergeIds.includes(note.id)}
+      onToggleMergeSelect={handleToggleMergeSelect}
+      onTagClick={(tag) => {
+        setActiveView('all');
+        setActiveTag(tag);
+      }}
+      onImageClick={(src, all) =>
+        setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+      }
+      onNoteUpdated={handleNoteUpdated}
+      onNoteDeleted={handleNoteDeleted}
+      onOpenShare={(n) => setShareTarget(n)}
+      onOpenReader={(n) => setReaderTarget(n)}
+      onNotify={notify}
+    />
+  );
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -354,11 +491,10 @@ export const MainApp: React.FC = () => {
         }}
         activeTag={activeTag}
         onSelectTag={setActiveTag}
-        selectedDate={selectedDate}
-        onSelectDate={setSelectedDate}
+        hasSelectedDate={Boolean(selectedDate)}
+        onClearDate={() => setSelectedDate(null)}
         stats={stats}
         tags={tags}
-        timeline={timeline}
         settings={settings}
         resolvedTheme={resolvedTheme}
         palette={palette}
@@ -404,7 +540,7 @@ export const MainApp: React.FC = () => {
           </div>
         </header>
 
-        <main className="main-content">
+        <main className={`main-content ${isStreamNarrow ? 'stream-narrow' : ''}`}>
           <div className="page-header">
             <div className="page-title-block">
               <h1 className="page-title">{viewTitle}</h1>
@@ -416,6 +552,39 @@ export const MainApp: React.FC = () => {
 
             {activeView !== 'attachments' && (
               <div className="page-actions">
+                <div className="segmented" role="group" aria-label="排版模式">
+                  <button
+                    type="button"
+                    className={layoutMode === 'masonry' ? 'active' : ''}
+                    title="多栏瀑布流（宽屏推荐）"
+                    onClick={() => handleChangeLayout('masonry')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  >
+                    <LayoutGrid size={13} />
+                    <span>多栏</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={layoutMode === 'split' ? 'active' : ''}
+                    title="左右分栏阅读"
+                    onClick={() => handleChangeLayout('split')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  >
+                    <Columns2 size={13} />
+                    <span>分栏</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={layoutMode === 'stream' ? 'active' : ''}
+                    title="单列时间流"
+                    onClick={() => handleChangeLayout('stream')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  >
+                    <ListIcon size={13} />
+                    <span>单列</span>
+                  </button>
+                </div>
+
                 {mergeMode && (
                   <button
                     type="button"
@@ -457,24 +626,39 @@ export const MainApp: React.FC = () => {
             )}
           </div>
 
-          {activeView === 'all' && !searchQuery && !activeTag && !selectedDate && (
-            <Composer
-              mode="create"
-              tags={tags}
-              settings={settings}
-              inputRef={composerRef}
-              onNotify={notify}
-              onSubmit={async ({ content, newFiles }) => {
-                const created = await api.createNote(content, newFiles);
-                setNotes((prev) => {
-                  const pinned = prev.filter((n) => Boolean(n.is_pinned));
-                  const normal = prev.filter((n) => !Boolean(n.is_pinned));
-                  return [...pinned, created, ...normal];
-                });
-                notify('已发布笔记');
-                void refreshSidebarStats();
-              }}
-            />
+          {showComposerHero && (
+            <div className={`hero-bento ${!showOverview ? 'single-col' : ''}`}>
+              <Composer
+                mode="create"
+                tags={tags}
+                settings={settings}
+                inputRef={composerRef}
+                onNotify={notify}
+                onSubmit={async ({ content, newFiles }) => {
+                  const created = await api.createNote(content, newFiles);
+                  setNotes((prev) => {
+                    const pinned = prev.filter((n) => Boolean(n.is_pinned));
+                    const normal = prev.filter((n) => !Boolean(n.is_pinned));
+                    return [...pinned, created, ...normal];
+                  });
+                  notify('已发布笔记');
+                  void refreshSidebarStats();
+                }}
+              />
+
+              {showOverview && (
+                <OverviewCard
+                  stats={stats}
+                  tagsCount={tags.length}
+                  timeline={timeline}
+                  selectedDate={selectedDate}
+                  onSelectDate={(d) => {
+                    setSelectedDate(d);
+                    if (d) setActiveView('all');
+                  }}
+                />
+              )}
+            </div>
           )}
 
           {(activeTag || selectedDate || searchQuery) && (
@@ -527,6 +711,60 @@ export const MainApp: React.FC = () => {
                   : '这里还没有内容，在上方写下第一条吧'}
               </p>
             </div>
+          ) : layoutMode === 'split' ? (
+            <SplitView
+              notes={notes}
+              tags={tags}
+              settings={settings}
+              mergeMode={mergeMode}
+              mergeIds={mergeIds}
+              onToggleMergeSelect={handleToggleMergeSelect}
+              onTagClick={(tag) => {
+                setActiveView('all');
+                setActiveTag(tag);
+              }}
+              onImageClick={(src, all) =>
+                setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+              }
+              onNoteUpdated={handleNoteUpdated}
+              onNoteDeleted={handleNoteDeleted}
+              onOpenShare={(n) => setShareTarget(n)}
+              onNotify={notify}
+            />
+          ) : layoutMode === 'masonry' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              {pinnedNotes.length > 0 && (
+                <div>
+                  <div className="masonry-section-label">
+                    <span>置顶笔记</span>
+                  </div>
+                  <div className={`masonry-grid cols-${colCount}`}>
+                    {pinnedCols.map((col, ci) => (
+                      <div className="masonry-col" key={`pcol-${ci}`}>
+                        {col.map((note) => renderCard(note, true))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {regularNotes.length > 0 && (
+                <div>
+                  {pinnedNotes.length > 0 && (
+                    <div className="masonry-section-label">
+                      <span>全部随记</span>
+                    </div>
+                  )}
+                  <div className={`masonry-grid cols-${colCount}`}>
+                    {regularCols.map((col, ci) => (
+                      <div className="masonry-col" key={`rcol-${ci}`}>
+                        {col.map((note) => renderCard(note, true))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="memo-list">
               {groupedTimelineItems.map((entry) =>
@@ -540,38 +778,7 @@ export const MainApp: React.FC = () => {
                     className={`timeline-item ${entry.lastInGroup ? 'last-in-group' : ''}`}
                   >
                     <span className="timeline-dot" aria-hidden="true" />
-                    <MemoCard
-                      note={entry.note}
-                      tags={tags}
-                      settings={settings}
-                      mergeMode={mergeMode}
-                      mergeSelected={mergeIds.includes(entry.note.id)}
-                      onToggleMergeSelect={handleToggleMergeSelect}
-                      onTagClick={(tag) => {
-                        setActiveView('all');
-                        setActiveTag(tag);
-                      }}
-                      onImageClick={(src, all) =>
-                        setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
-                      }
-                      onNoteUpdated={(updated) => {
-                        setNotes((prev) => {
-                          const replaced = prev.map((n) => (n.id === updated.id ? updated : n));
-                          return [...replaced].sort((a, b) => {
-                            const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
-                            if (pinDiff !== 0) return pinDiff;
-                            return b.updated_at - a.updated_at;
-                          });
-                        });
-                        void refreshSidebarStats();
-                      }}
-                      onNoteDeleted={(id) => {
-                        setNotes((prev) => prev.filter((n) => n.id !== id));
-                        void refreshSidebarStats();
-                      }}
-                      onOpenShare={(n) => setShareTarget(n)}
-                      onNotify={notify}
-                    />
+                    {renderCard(entry.note, false)}
                   </div>
                 )
               )}
@@ -591,6 +798,24 @@ export const MainApp: React.FC = () => {
           )}
         </main>
       </div>
+
+      <NoteReaderModal
+        note={readerTarget}
+        tags={tags}
+        settings={settings}
+        onClose={() => setReaderTarget(null)}
+        onTagClick={(tag) => {
+          setActiveView('all');
+          setActiveTag(tag);
+        }}
+        onImageClick={(src, all) =>
+          setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+        }
+        onNoteUpdated={handleNoteUpdated}
+        onNoteDeleted={handleNoteDeleted}
+        onOpenShare={(n) => setShareTarget(n)}
+        onNotify={notify}
+      />
 
       <CommandPalette
         open={cmdOpen}
@@ -613,7 +838,11 @@ export const MainApp: React.FC = () => {
         onSelectNote={(note) => {
           setActiveView(note.is_archived ? 'archived' : 'all');
           setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [note, ...prev]));
-          scrollToNoteElement(note.id);
+          if (layoutMode === 'masonry') {
+            setReaderTarget(note);
+          } else {
+            scrollToNoteElement(note.id);
+          }
         }}
       />
 

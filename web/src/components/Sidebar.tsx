@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   Archive,
   BookOpen,
@@ -15,7 +15,7 @@ import {
   Type,
   X,
 } from 'lucide-react';
-import type { Stats, TagInfo, TimelineData, UserSettings } from '../types/memo';
+import type { Stats, TagInfo, UserSettings } from '../types/memo';
 import {
   FONT_OPTIONS,
   PALETTE_OPTIONS,
@@ -33,11 +33,10 @@ interface SidebarProps {
   onSelectView: (view: NavView) => void;
   activeTag: string | null;
   onSelectTag: (tag: string | null) => void;
-  selectedDate: { year: number; month: number; day: number } | null;
-  onSelectDate: (d: { year: number; month: number; day: number } | null) => void;
+  hasSelectedDate: boolean;
+  onClearDate: () => void;
   stats: Stats | null;
   tags: TagInfo[];
-  timeline: TimelineData;
   settings: UserSettings | null;
   resolvedTheme: ResolvedTheme;
   palette: PaletteId;
@@ -50,15 +49,6 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-interface HeatCell {
-  key: string;
-  year: number;
-  month: number;
-  day: number;
-  count: number;
-  isFuture: boolean;
-}
-
 export const Sidebar: React.FC<SidebarProps> = ({
   open,
   onClose,
@@ -66,11 +56,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectView,
   activeTag,
   onSelectTag,
-  selectedDate,
-  onSelectDate,
+  hasSelectedDate,
+  onClearDate,
   stats,
   tags,
-  timeline,
   settings,
   resolvedTheme,
   palette,
@@ -85,47 +74,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const showFavorites = settings?.showFavorites !== false;
   const showArchive = settings?.showArchive !== false;
   const showDocs = settings?.showDocs !== false;
-  const showHeatmap = settings?.showHeatmap !== false;
   const showTags = settings?.showTags !== false;
-
-  const heatmapColumns = useMemo(() => {
-    const today = new Date();
-    const endDow = today.getDay();
-    const totalCols = 12;
-    const totalDays = (totalCols - 1) * 7 + (endDow + 1);
-    const startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (totalDays - 1));
-
-    const cols: HeatCell[][] = [];
-    for (let c = 0; c < totalCols; c++) {
-      const col: HeatCell[] = [];
-      for (let r = 0; r < 7; r++) {
-        const offset = c * 7 + r;
-        const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + offset);
-        const y = d.getFullYear();
-        const m = d.getMonth() + 1;
-        const day = d.getDate();
-        const isFuture = d.getTime() > today.getTime();
-        const count = timeline?.[String(y)]?.months?.[String(m)]?.days?.[String(day)]?.count || 0;
-        col.push({
-          key: `${y}-${m}-${day}`,
-          year: y,
-          month: m,
-          day,
-          count,
-          isFuture,
-        });
-      }
-      cols.push(col);
-    }
-    return cols;
-  }, [timeline]);
-
-  const activeDaysText = useMemo(() => {
-    const activeCount = heatmapColumns
-      .flat()
-      .filter((c) => !c.isFuture && c.count > 0).length;
-    return `${activeCount} 天有记录`;
-  }, [heatmapColumns]);
 
   const activeFontMeta = FONT_OPTIONS.find((f) => f.id === fontStyle) || FONT_OPTIONS[0];
 
@@ -169,10 +118,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <nav className="nav-group" aria-label="视图切换">
             <button
               type="button"
-              className={`nav-item ${activeView === 'all' && !activeTag && !selectedDate ? 'active' : ''}`}
+              className={`nav-item ${activeView === 'all' && !activeTag && !hasSelectedDate ? 'active' : ''}`}
               onClick={() => {
                 onSelectTag(null);
-                onSelectDate(null);
+                onClearDate();
                 handleNav('all');
               }}
             >
@@ -230,78 +179,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </nav>
 
-          {showHeatmap && (
-            <div className="heatmap-section">
-              <div className="heatmap-header">
-                <span>近 12 周</span>
-                <span className="mono" style={{ fontSize: 10.5 }}>
-                  {activeDaysText}
-                </span>
-              </div>
-              <div className="heatmap-grid" role="grid" aria-label="记录热力图">
-                {heatmapColumns.map((col, ci) => (
-                  <div className="heatmap-col" key={ci}>
-                    {col.map((cell) => {
-                      if (cell.isFuture) {
-                        return <div key={cell.key} className="heatmap-cell" style={{ opacity: 0.25 }} />;
-                      }
-                      const lvl =
-                        cell.count === 0
-                          ? ''
-                          : cell.count === 1
-                          ? 'lvl-1'
-                          : cell.count <= 3
-                          ? 'lvl-2'
-                          : cell.count <= 5
-                          ? 'lvl-3'
-                          : 'lvl-4';
-                      const isSel =
-                        selectedDate &&
-                        selectedDate.year === cell.year &&
-                        selectedDate.month === cell.month &&
-                        selectedDate.day === cell.day;
-                      return (
-                        <button
-                          key={cell.key}
-                          type="button"
-                          className={`heatmap-cell ${lvl} ${cell.count > 0 ? 'clickable' : ''} ${
-                            isSel ? 'selected' : ''
-                          }`}
-                          title={`${cell.year}-${String(cell.month).padStart(2, '0')}-${String(
-                            cell.day
-                          ).padStart(2, '0')} · ${cell.count} 条笔记`}
-                          onClick={() => {
-                            if (cell.count === 0) return;
-                            if (isSel) {
-                              onSelectDate(null);
-                            } else {
-                              onSelectDate({ year: cell.year, month: cell.month, day: cell.day });
-                              onSelectView('all');
-                            }
-                            onClose();
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-              <div className="heatmap-legend" aria-hidden="true">
-                <span>少</span>
-                <span className="heatmap-legend-box" style={{ background: 'var(--heat-0)' }} />
-                <span className="heatmap-legend-box" style={{ background: 'var(--heat-1)' }} />
-                <span className="heatmap-legend-box" style={{ background: 'var(--heat-2)' }} />
-                <span className="heatmap-legend-box" style={{ background: 'var(--heat-3)' }} />
-                <span className="heatmap-legend-box" style={{ background: 'var(--heat-4)' }} />
-                <span>多</span>
-              </div>
-            </div>
-          )}
-
           {showTags && (
             <div className="nav-group">
               <div className="nav-section-title">
-                <span>标签</span>
+                <span>标签索引</span>
                 {tags.length > 0 && <span className="mono">{tags.length}</span>}
               </div>
               {tags.length === 0 ? (
