@@ -6,36 +6,45 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>分享笔记 · Memos</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
+    <link rel="preconnect" href="https://fontsapi.zeoseven.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap"
+      href="https://fonts.loli.net/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link
-      href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css"
-      rel="stylesheet"
-    />
+    <link href="https://fontsapi.zeoseven.com/292/main/result.css" rel="stylesheet" />
+    <link href="https://fontsapi.zeoseven.com/309/main/result.css" rel="stylesheet" />
     <script>
       (function () {
-        var saved = localStorage.getItem('memos-theme') || 'system';
-        var resolved =
-          saved === 'system'
-            ? window.matchMedia('(prefers-color-scheme: dark)').matches
-              ? 'dark'
-              : 'light'
-            : saved;
-        var font = localStorage.getItem('memos-font-v5') || 'sans';
         var root = document.documentElement;
-        root.setAttribute('data-theme', resolved);
+        var savedAtmo = localStorage.getItem('memos-atmosphere-v6');
+        var savedTheme = localStorage.getItem('memos-theme') || 'system';
+        var atmo = 'mist';
+        if (
+          savedAtmo === 'mist' ||
+          savedAtmo === 'apricot' ||
+          savedAtmo === 'celadon' ||
+          savedAtmo === 'aurora'
+        ) {
+          atmo = savedAtmo;
+        } else if (
+          savedTheme === 'dark' ||
+          (savedTheme === 'system' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches)
+        ) {
+          atmo = 'aurora';
+        }
+        var theme = atmo === 'aurora' ? 'dark' : 'light';
+        var font = localStorage.getItem('memos-font-v6') || 'sans';
+        root.setAttribute('data-atmosphere', atmo);
+        root.setAttribute('data-theme', theme);
         root.setAttribute('data-font', font);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/share-DL07iamZ.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/MarkdownBody-BPV9Tifb.js">
-    <link rel="modulepreload" crossorigin href="/assets/Lightbox-sSax6MEb.js">
-    <link rel="modulepreload" crossorigin href="/assets/file-text-BYL--vLV.js">
-    <link rel="stylesheet" crossorigin href="/assets/MarkdownBody-BKjxAQLf.css">
+    <script type="module" crossorigin src="/assets/share-BdvQwd17.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/MarkdownBody-DvVGk1FM.js">
+    <link rel="modulepreload" crossorigin href="/assets/Lightbox-BioEU2UV.js">
+    <link rel="stylesheet" crossorigin href="/assets/MarkdownBody-BDb6OHb6.css">
   </head>
   <body>
     <div id="root"></div>

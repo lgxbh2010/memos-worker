@@ -16,7 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import type { Note, Stats, TagInfo, UserSettings } from '../types/memo';
-import { FONT_OPTIONS, type FontStyle, type ResolvedTheme } from '../lib/theme';
+import {
+  ATMOSPHERE_OPTIONS,
+  FONT_OPTIONS,
+  type AtmosphereId,
+  type FontStyle,
+  type ResolvedTheme,
+} from '../lib/theme';
 import { extractPreviewSnippet } from '../lib/markdown';
 import { formatCardTime } from '../lib/time';
 
@@ -35,6 +41,8 @@ interface SidebarProps {
   walkNote: Note | null;
   onRefreshWalk: () => void;
   onOpenWalkNote: (note: Note) => void;
+  atmosphere: AtmosphereId;
+  onSelectAtmosphere: (id: AtmosphereId) => void;
   resolvedTheme: ResolvedTheme;
   fontStyle: FontStyle;
   onToggleTheme: () => void;
@@ -46,10 +54,10 @@ interface SidebarProps {
 function getTimeGreeting(): string {
   const h = new Date().getHours();
   if (h < 6) return '夜深了，记下此刻安静的思绪';
-  if (h < 11) return '早安，记下新的一天';
-  if (h < 14) return '午安，留住此刻灵感';
-  if (h < 18) return '午后，喝杯茶写点随记';
-  return '晚安，整理今日思绪';
+  if (h < 11) return '早安，开启灵感的一天';
+  if (h < 14) return '午安，留住此刻想法';
+  if (h < 18) return '午后，喝杯茶记下随笔';
+  return '晚安，整理今日收获';
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -65,6 +73,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   walkNote,
   onRefreshWalk,
   onOpenWalkNote,
+  atmosphere,
+  onSelectAtmosphere,
   resolvedTheme,
   fontStyle,
   onToggleTheme,
@@ -78,6 +88,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const showTags = settings?.showTags !== false;
 
   const activeFontMeta = FONT_OPTIONS.find((f) => f.id === fontStyle) || FONT_OPTIONS[0];
+  const activeAtmoMeta = ATMOSPHERE_OPTIONS.find((a) => a.id === atmosphere) || ATMOSPHERE_OPTIONS[0];
   const greeting = getTimeGreeting();
 
   const handleNav = (view: NavView) => {
@@ -88,11 +99,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <>
       <div className={`drawer-scrim ${mobileOpen ? 'open' : ''}`} onClick={onCloseMobile} />
-      <aside className={`rail-panel ${mobileOpen ? 'mobile-open' : ''}`} aria-label="手账侧栏">
+      <aside className={`rail-panel ${mobileOpen ? 'mobile-open' : ''}`} aria-label="控制台">
         <div className="rail-masthead">
           <div className="rail-brand-top">
             <a href="/" className="brand">
-              <span className="seal-dot" aria-hidden="true" />
+              <span className="brand-mark" aria-hidden="true">M</span>
               <span>Memos</span>
             </a>
             {mobileOpen && (
@@ -108,7 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div className="rail-greeting">{greeting}</div>
           <div className="rail-stats-line tabular">
-            {stats ? `${stats.memos} 篇手账 · ${tags.length} 个标签` : '个人手账空间'}
+            {stats ? `${stats.memos} 条记录 · ${tags.length} 个标签` : '私人灵感画廊'}
           </div>
         </div>
 
@@ -123,7 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <span className="rail-nav-left">
               <Inbox size={15.5} strokeWidth={1.7} />
-              <span>全部手账</span>
+              <span>全部画廊</span>
             </span>
             {stats && <span className="rail-nav-count tabular">{stats.memos}</span>}
           </button>
@@ -179,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <section className="walk-card" aria-label="随机漫步">
             <div className="walk-head">
               <span className="walk-badge">
-                <Compass size={12} />
+                <Compass size={11.5} />
                 <span>随机漫步</span>
               </span>
               <button
@@ -203,7 +214,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="点击大窗重温此篇"
             >
               <div className="walk-snippet">
-                {extractPreviewSnippet(walkNote.content, 84) || '[图片或附件记录]'}
+                {extractPreviewSnippet(walkNote.content, 82) || '[图片或附件记录]'}
               </div>
               <div className="walk-date tabular">{formatCardTime(walkNote.created_at)}</div>
             </button>
@@ -243,45 +254,66 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </section>
         )}
 
-        <div className="rail-footer">
-          <button
-            type="button"
-            className="font-pill-btn"
-            onClick={onCycleFontStyle}
-            title={`阅读字体：${activeFontMeta.label}（点击切换）`}
-          >
-            <Type size={12} />
-            <span>{activeFontMeta.label}</span>
-          </button>
+        <div className="rail-controls-block">
+          <div className="atmo-row">
+            <span className="atmo-label">氛围 · {activeAtmoMeta.label}</span>
+            <div className="atmo-dots" role="radiogroup" aria-label="氛围主题">
+              {ATMOSPHERE_OPTIONS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={atmosphere === item.id}
+                  className={`atmo-dot-btn ${atmosphere === item.id ? 'active' : ''}`}
+                  style={{ background: item.swatch }}
+                  title={item.label}
+                  aria-label={item.label}
+                  onClick={() => onSelectAtmosphere(item.id)}
+                />
+              ))}
+            </div>
+          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <div className="rail-footer">
             <button
               type="button"
-              className="icon-btn"
-              onClick={onToggleTheme}
-              title={resolvedTheme === 'dark' ? '切换日光瓷白' : '切换墨砚暗夜'}
-              aria-label="切换主题"
+              className="font-pill-btn"
+              onClick={onCycleFontStyle}
+              title={`阅读字体：${activeFontMeta.label}（点击切换）`}
             >
-              {resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              <Type size={12} />
+              <span>{activeFontMeta.label}</span>
             </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onOpenSettings}
-              title="偏好设置"
-              aria-label="偏好设置"
-            >
-              <Settings size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn danger"
-              onClick={onLogout}
-              title="退出登录"
-              aria-label="退出登录"
-            >
-              <LogOut size={15} />
-            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onToggleTheme}
+                title={resolvedTheme === 'dark' ? '切回浅色氛围' : '切换极光暗夜'}
+                aria-label="切换主题"
+              >
+                {resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onOpenSettings}
+                title="偏好设置"
+                aria-label="偏好设置"
+              >
+                <Settings size={15} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn danger"
+                onClick={onLogout}
+                title="退出登录"
+                aria-label="退出登录"
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
           </div>
         </div>
       </aside>

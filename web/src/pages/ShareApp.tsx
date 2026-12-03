@@ -48,6 +48,7 @@ export const ShareApp: React.FC = () => {
 
   return (
     <div className="share-shell">
+      <div className="ambient-backdrop" aria-hidden="true" />
       <div className="share-container">
         <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <a href="/" className="brand" style={{ textDecoration: 'none' }}>

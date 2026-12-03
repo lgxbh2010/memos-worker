@@ -38,6 +38,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
   return (
     <div className="auth-screen">
+      <div className="ambient-backdrop" aria-hidden="true" />
       <form className="auth-card" onSubmit={handleSubmit}>
         <div className="auth-header">
           <div className="brand">

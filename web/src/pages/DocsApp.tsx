@@ -276,7 +276,9 @@ export const DocsApp: React.FC = () => {
   };
 
   return (
-    <div className="docs-shell">
+    <>
+      <div className="ambient-backdrop" aria-hidden="true" />
+      <div className="docs-shell">
       <div className={`drawer-scrim ${sidebarOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)} />
       <aside className={`docs-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-header" style={{ borderBottom: '1px solid var(--border-hairline)', paddingBottom: 12 }}>
@@ -405,6 +407,7 @@ export const DocsApp: React.FC = () => {
       </div>
 
       <ToastStack toasts={toasts} />
-    </div>
+      </div>
+    </>
   );
 };

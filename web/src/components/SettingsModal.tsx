@@ -1,14 +1,19 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import type { UserSettings } from '../types/memo';
-import { FONT_OPTIONS, type FontStyle, type ThemePreference } from '../lib/theme';
+import {
+  ATMOSPHERE_OPTIONS,
+  FONT_OPTIONS,
+  type AtmosphereId,
+  type FontStyle,
+} from '../lib/theme';
 
 interface SettingsModalProps {
   open: boolean;
   settings: UserSettings | null;
-  themePref: ThemePreference;
+  atmosphere: AtmosphereId;
   fontStyle: FontStyle;
-  onChangeThemePref: (pref: ThemePreference) => void;
+  onChangeAtmosphere: (id: AtmosphereId) => void;
   onChangeFontStyle: (font: FontStyle) => void;
   onSave: (next: UserSettings) => Promise<void>;
   onClose: () => void;
@@ -17,9 +22,9 @@ interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   settings,
-  themePref,
+  atmosphere,
   fontStyle,
-  onChangeThemePref,
+  onChangeAtmosphere,
   onChangeFontStyle,
   onSave,
   onClose,
@@ -60,30 +65,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="modal-body">
           <div className="field" style={{ marginBottom: 0 }}>
-            <label>纸面明暗</label>
-            <div style={{ display: 'flex', gap: 6 }}>
-              {(
-                [
-                  { id: 'system', label: '跟随系统' },
-                  { id: 'light', label: '日光瓷白' },
-                  { id: 'dark', label: '墨砚暗夜' },
-                ] as const
-              ).map((item) => (
+            <label>氛围壁纸与明暗</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {ATMOSPHERE_OPTIONS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  className={`btn ${themePref === item.id ? 'btn-primary' : ''}`}
-                  onClick={() => onChangeThemePref(item.id)}
+                  className={`btn ${atmosphere === item.id ? 'btn-primary' : ''}`}
+                  onClick={() => onChangeAtmosphere(item.id)}
                 >
-                  {item.label}
+                  <span
+                    style={{
+                      width: 12,
+                      height: 12,
+                      borderRadius: 99,
+                      background: item.swatch,
+                      border: '1px solid rgba(128,128,128,0.35)',
+                    }}
+                  />
+                  <span>{item.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
           <div className="field" style={{ marginBottom: 0 }}>
-            <label>阅读字体</label>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <label>阅读字体（国内 CDN 加速）</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {FONT_OPTIONS.map((item) => (
                 <button
                   key={item.id}
@@ -103,7 +111,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {(
                 [
                   ['showTags', '显示标签目录'],
-                  ['showFavorites', '启用收藏夹'],
+                  ['showFavorites', '启用珍藏夹'],
                   ['showArchive', '启用归档箱'],
                   ['showDocs', '显示长文档知识库入口'],
                   ['enablePinning', '启用笔记置顶'],
@@ -126,7 +134,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="checkbox"
                     checked={Boolean(draft[key])}
                     onChange={() => toggle(key)}
-                    style={{ accentColor: 'var(--seal-red)', width: 15, height: 15 }}
+                    style={{ accentColor: 'var(--accent)', width: 15, height: 15 }}
                   />
                 </label>
               ))}
@@ -172,7 +180,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button type="button" className="btn" onClick={onClose}>
             取消
           </button>
-          <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void handleSave()}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={saving}
+            onClick={() => void handleSave()}
+          >
             {saving ? '保存中...' : '保存设置'}
           </button>
         </div>

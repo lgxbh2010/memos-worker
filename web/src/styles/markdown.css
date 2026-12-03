@@ -22,10 +22,10 @@
 .md-content h3,
 .md-content h4 {
   font-family: var(--font-serif);
-  margin: 1.25em 0 0.5em;
+  margin: 1.2em 0 0.5em;
   font-weight: 600;
-  letter-spacing: -0.012em;
-  line-height: 1.38;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
   color: var(--ink-primary);
 }
 
@@ -34,12 +34,12 @@
 .md-content h3 { font-size: 1.08em; }
 
 .md-content p {
-  margin: 0.56em 0;
+  margin: 0.54em 0;
 }
 
 .md-content ul,
 .md-content ol {
-  margin: 0.56em 0;
+  margin: 0.54em 0;
   padding-left: 1.45em;
 }
 
@@ -72,7 +72,7 @@
   margin: 0.9em 0;
   padding: 8px 14px;
   border-left: 2.5px solid var(--accent);
-  background: var(--bg-subtle);
+  background: var(--glass-subtle);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-family: var(--font-serif);
   color: var(--ink-secondary);
@@ -96,7 +96,7 @@
   text-decoration-color: var(--accent);
 }
 
-/* Gallery Bookmark Card */
+/* Frosted Bookmark Card */
 .md-content .md-link-card {
   display: flex;
   align-items: center;
@@ -104,7 +104,7 @@
   margin: 10px 0;
   padding: 10px 13px;
   border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  background: var(--glass-subtle);
   border: 1px solid var(--border-warm);
   text-decoration: none;
   color: var(--ink-primary);
@@ -117,7 +117,7 @@
 .md-content .md-link-card:hover {
   text-decoration: none;
   background: var(--bg-card);
-  border-color: rgba(200, 75, 49, 0.28);
+  border-color: var(--border-strong);
   transform: translateY(-1px);
   box-shadow: var(--shadow-card);
 }
@@ -168,12 +168,10 @@
   font-size: 13px;
   color: var(--ink-muted);
   flex-shrink: 0;
-  transition: color var(--dur-fast) var(--ease-quiet), transform var(--dur-fast) var(--ease-quiet);
 }
 
 .md-content .md-link-card:hover .md-link-arrow {
   color: var(--accent);
-  transform: translate(1px, -1px);
 }
 
 .md-content code:not(pre code) {
@@ -243,7 +241,7 @@
 }
 
 .md-content th {
-  background: var(--bg-subtle);
+  background: var(--glass-subtle);
   font-weight: 600;
 }
 
@@ -278,27 +276,27 @@
   filter: brightness(0.94);
 }
 
-/* highlight.js adaptation for Editorial Light / Obsidian Dark */
-html[data-theme='light'] .hljs { color: #181715; background: transparent; }
+/* highlight.js adaptation */
+html[data-theme='light'] .hljs { color: #171a21; background: transparent; }
 html[data-theme='light'] .hljs-comment,
-html[data-theme='light'] .hljs-quote { color: #948e86; }
+html[data-theme='light'] .hljs-quote { color: #868e9c; }
 html[data-theme='light'] .hljs-keyword,
 html[data-theme='light'] .hljs-selector-tag { color: #ae3b23; }
 html[data-theme='light'] .hljs-string,
-html[data-theme='light'] .hljs-attr { color: #3d6348; }
+html[data-theme='light'] .hljs-attr { color: #38664e; }
 html[data-theme='light'] .hljs-number,
 html[data-theme='light'] .hljs-literal { color: #9c6615; }
 html[data-theme='light'] .hljs-title,
-html[data-theme='light'] .hljs-section { color: #6e452f; }
+html[data-theme='light'] .hljs-section { color: #5b487e; }
 
-html[data-theme='dark'] .hljs { color: #f3f0ea; background: transparent; }
+html[data-theme='dark'] .hljs { color: #eef1f6; background: transparent; }
 html[data-theme='dark'] .hljs-comment,
-html[data-theme='dark'] .hljs-quote { color: #6e6962; }
+html[data-theme='dark'] .hljs-quote { color: #6c7484; }
 html[data-theme='dark'] .hljs-keyword,
-html[data-theme='dark'] .hljs-selector-tag { color: #ed8168; }
+html[data-theme='dark'] .hljs-selector-tag { color: #ef9179; }
 html[data-theme='dark'] .hljs-string,
-html[data-theme='dark'] .hljs-attr { color: #7eb18b; }
+html[data-theme='dark'] .hljs-attr { color: #7bc496; }
 html[data-theme='dark'] .hljs-number,
-html[data-theme='dark'] .hljs-literal { color: #dfaf56; }
+html[data-theme='dark'] .hljs-literal { color: #eab95c; }
 html[data-theme='dark'] .hljs-title,
-html[data-theme='dark'] .hljs-section { color: #e2a284; }
+html[data-theme='dark'] .hljs-section { color: #9cbcf0; }
