@@ -682,3 +682,7 @@ html .journal-card .article-cover {
     padding: 24px 20px 32px;
   }
 }
+
+.font-pill-btn {
+  display: none;
+}

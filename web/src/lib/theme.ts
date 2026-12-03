@@ -4,7 +4,7 @@ export type FontStyle = 'sans' | 'serif' | 'wenkai';
 export type AtmosphereId = 'paper' | 'slate' | 'midnight';
 
 const THEME_KEY = 'memos-theme';
-const FONT_KEY = 'memos-font-v6';
+const FONT_KEY = 'memos-font-v10';
 const ATMO_KEY = 'memos-theme-c-v8';
 const LAST_LIGHT_ATMO_KEY = 'memos-theme-c-light-v8';
 
@@ -20,7 +20,7 @@ export const ATMOSPHERE_OPTIONS: Array<{
 ];
 
 export const FONT_OPTIONS: Array<{ id: FontStyle; label: string; short: string }> = [
-  { id: 'sans', label: '思源黑体', short: '黑' },
+  { id: 'sans', label: '微软雅黑', short: '雅' },
   { id: 'serif', label: '京华老宋', short: '宋' },
   { id: 'wenkai', label: '霞鹜文楷', short: '楷' },
 ];
