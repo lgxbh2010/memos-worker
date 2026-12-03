@@ -65,7 +65,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="modal-body">
           <div className="field" style={{ marginBottom: 0 }}>
-            <label>氛围壁纸与明暗</label>
+            <label>工作台主题与明暗</label>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {ATMOSPHERE_OPTIONS.map((item) => (
                 <button

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Memos · 私人知识库</title>
+    <title>Memos · 极客 Bento 工作台</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.loli.net" crossorigin />
     <link rel="preconnect" href="https://fontsapi.zeoseven.com" crossorigin />
@@ -17,24 +17,15 @@
     <script>
       (function () {
         var root = document.documentElement;
-        var savedAtmo = localStorage.getItem('memos-atmosphere-v6');
-        var savedTheme = localStorage.getItem('memos-theme') || 'system';
-        var atmo = 'mist';
-        if (
-          savedAtmo === 'mist' ||
-          savedAtmo === 'apricot' ||
-          savedAtmo === 'celadon' ||
-          savedAtmo === 'aurora'
-        ) {
-          atmo = savedAtmo;
-        } else if (
-          savedTheme === 'dark' ||
-          (savedTheme === 'system' &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches)
-        ) {
-          atmo = 'aurora';
-        }
-        var theme = atmo === 'aurora' ? 'dark' : 'light';
+        var savedAtmo = localStorage.getItem('memos-theme-b-v7');
+        var atmo =
+          savedAtmo === 'raycast' ||
+          savedAtmo === 'linear' ||
+          savedAtmo === 'emerald' ||
+          savedAtmo === 'daylight'
+            ? savedAtmo
+            : 'raycast';
+        var theme = atmo === 'daylight' ? 'light' : 'dark';
         var font = localStorage.getItem('memos-font-v6') || 'sans';
         root.setAttribute('data-atmosphere', atmo);
         root.setAttribute('data-theme', theme);

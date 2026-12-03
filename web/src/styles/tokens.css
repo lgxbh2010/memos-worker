@@ -6,252 +6,251 @@
   --font-body: var(--font-sans);
 
   --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 22px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
   --radius-pill: 999px;
 
   --ease-quiet: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 170ms;
-  --dur-med: 280ms;
+  --dur-fast: 150ms;
+  --dur-med: 260ms;
 
-  /* Kind badge colors (Light) */
-  --kind-bookmark-fg: #2b5c8f;
-  --kind-bookmark-bg: rgba(43, 92, 143, 0.1);
-  --kind-vault-fg: #7c4a21;
-  --kind-vault-bg: rgba(124, 74, 33, 0.1);
-  --kind-file-fg: #316852;
-  --kind-file-bg: rgba(49, 104, 82, 0.1);
-  --kind-article-fg: #8d3d4a;
-  --kind-article-bg: rgba(141, 61, 74, 0.1);
-  --kind-quote-fg: #5e4b8b;
-  --kind-quote-bg: rgba(94, 75, 139, 0.1);
-  --kind-note-fg: #57534e;
-  --kind-note-bg: rgba(87, 83, 78, 0.1);
+  /* Raycast / Linear Per-Type Micro Accent Dots */
+  --dot-bookmark: #38bdf8;
+  --dot-vault: #f59e0b;
+  --dot-file: #34d399;
+  --dot-article: #ff6363;
+  --dot-quote: #a78bfa;
+  --dot-note: #94a3b8;
 }
 
-/* Atmosphere 1: 晨雾白玉 (Mist · Default Light) */
+/* Theme 1: 曜石炽红 (Raycast · Default Dark) */
 html,
-html[data-atmosphere='mist'] {
-  color-scheme: light;
-  --bg-canvas: #eef2f7;
-  --orb-1: rgba(169, 198, 236, 0.58);
-  --orb-2: rgba(242, 214, 194, 0.52);
-  --orb-3: rgba(186, 224, 213, 0.45);
+html[data-atmosphere='raycast'] {
+  color-scheme: dark;
+  --bg-canvas: #0a0a0d;
+  --horizon-1: rgba(255, 99, 99, 0.14);
+  --horizon-2: rgba(94, 106, 210, 0.1);
+  --grid-dot: rgba(255, 255, 255, 0.045);
 
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-bg-hover: rgba(255, 255, 255, 0.9);
-  --glass-rail: rgba(255, 255, 255, 0.64);
-  --glass-subtle: rgba(248, 250, 253, 0.72);
-  --bg-card: #ffffff;
-  --bg-subtle: rgba(244, 247, 251, 0.85);
-  --bg-soft: rgba(232, 237, 245, 0.75);
-  --bg-hover: rgba(24, 28, 36, 0.05);
-  --bg-overlay: rgba(20, 24, 34, 0.36);
+  --bg-rail: #0f1014;
+  --bg-card: #13141a;
+  --bg-card-hover: #181a22;
+  --bg-composer: #15171f;
+  --bg-slot: #0c0d11;
+  --bg-soft: #1c1e26;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-overlay: rgba(4, 5, 8, 0.76);
 
-  --glass-border: rgba(255, 255, 255, 0.86);
-  --border-warm: rgba(24, 32, 46, 0.08);
-  --border-strong: rgba(24, 32, 46, 0.16);
+  --border-warm: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --inner-glint: inset 0 1px 0 rgba(255, 255, 255, 0.055);
 
-  --ink-primary: #171a21;
-  --ink-secondary: #4e5563;
-  --ink-muted: #868e9c;
+  --ink-primary: #f4f5f7;
+  --ink-secondary: #a1a5b0;
+  --ink-muted: #666b78;
 
-  --cta-bg: #171a21;
-  --cta-hover: #2a303c;
+  --cta-bg: #f4f5f7;
+  --cta-hover: #ffffff;
+  --cta-fg: #0a0a0d;
+
+  --accent: #ff6363;
+  --accent-hover: #ff7b7b;
+  --accent-soft: rgba(255, 99, 99, 0.13);
+  --accent-on: #0a0a0d;
+
+  --sage: #34d399;
+  --sage-soft: rgba(52, 211, 153, 0.13);
+
+  --danger: #ff6363;
+  --danger-soft: rgba(255, 99, 99, 0.14);
+  --star-color: #f5b942;
+  --warning: #f5b942;
+
+  --code-inline-bg: #1d1f29;
+  --code-inline-fg: #ff8e8e;
+  --code-block-bg: #0c0d12;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card-hover: 0 10px 28px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-composer: 0 18px 46px -14px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.78);
+}
+
+/* Theme 2: 深空星靛 (Linear · Dark) */
+html[data-atmosphere='linear'] {
+  color-scheme: dark;
+  --bg-canvas: #08090c;
+  --horizon-1: rgba(110, 123, 242, 0.17);
+  --horizon-2: rgba(147, 112, 219, 0.11);
+  --grid-dot: rgba(255, 255, 255, 0.04);
+
+  --bg-rail: #0d0e13;
+  --bg-card: #121319;
+  --bg-card-hover: #171922;
+  --bg-composer: #14161e;
+  --bg-slot: #0b0c10;
+  --bg-soft: #1b1d26;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-overlay: rgba(4, 5, 10, 0.76);
+
+  --border-warm: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --inner-glint: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+
+  --ink-primary: #f7f8fa;
+  --ink-secondary: #9ca3b0;
+  --ink-muted: #656c7a;
+
+  --cta-bg: #6e7bf2;
+  --cta-hover: #828ef6;
   --cta-fg: #ffffff;
 
-  --accent: #c84b31;
-  --accent-hover: #ae3b23;
-  --accent-soft: rgba(200, 75, 49, 0.1);
+  --accent: #6e7bf2;
+  --accent-hover: #8792f7;
+  --accent-soft: rgba(110, 123, 242, 0.15);
   --accent-on: #ffffff;
 
-  --sage: #38664e;
-  --sage-soft: rgba(56, 102, 78, 0.11);
+  --sage: #34d399;
+  --sage-soft: rgba(52, 211, 153, 0.13);
 
-  --danger: #c84b31;
-  --danger-soft: rgba(200, 75, 49, 0.1);
-  --star-color: #b4781f;
-  --warning: #b7791f;
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --star-color: #fbbf24;
+  --warning: #fbbf24;
 
-  --code-inline-bg: rgba(234, 239, 247, 0.88);
-  --code-inline-fg: #9f3923;
-  --code-block-bg: rgba(246, 248, 252, 0.9);
+  --code-inline-bg: #1c1e2a;
+  --code-inline-fg: #a5b4fc;
+  --code-block-bg: #0b0c10;
 
-  --shadow-card: 0 2px 10px rgba(24, 32, 48, 0.045), 0 12px 30px -10px rgba(24, 32, 48, 0.075),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --shadow-card-hover: 0 4px 14px rgba(24, 32, 48, 0.065), 0 18px 38px -10px rgba(24, 32, 48, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  --shadow-rail: 0 8px 32px -8px rgba(24, 32, 48, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --shadow-nav-active: 0 2px 8px rgba(24, 32, 48, 0.07);
-  --shadow-popover: 0 12px 34px -4px rgba(20, 26, 38, 0.14);
-  --shadow-modal: 0 28px 72px -12px rgba(20, 26, 38, 0.24);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card-hover: 0 10px 28px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-composer: 0 18px 46px -14px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.78);
 }
 
-/* Atmosphere 2: 暖杏晨光 (Apricot · Warm Light) */
-html[data-atmosphere='apricot'] {
-  color-scheme: light;
-  --bg-canvas: #f8f3ec;
-  --orb-1: rgba(247, 202, 168, 0.56);
-  --orb-2: rgba(235, 217, 198, 0.52);
-  --orb-3: rgba(196, 224, 203, 0.42);
-
-  --glass-bg: rgba(255, 253, 249, 0.8);
-  --glass-bg-hover: rgba(255, 254, 251, 0.92);
-  --glass-rail: rgba(255, 252, 247, 0.66);
-  --glass-subtle: rgba(251, 247, 241, 0.78);
-  --bg-card: #fffdf9;
-  --bg-subtle: rgba(249, 244, 237, 0.88);
-  --bg-soft: rgba(240, 232, 221, 0.76);
-  --bg-hover: rgba(45, 32, 20, 0.048);
-  --bg-overlay: rgba(36, 26, 18, 0.36);
-
-  --glass-border: rgba(255, 255, 255, 0.85);
-  --border-warm: rgba(64, 42, 22, 0.085);
-  --border-strong: rgba(64, 42, 22, 0.16);
-
-  --ink-primary: #211a14;
-  --ink-secondary: #625447;
-  --ink-muted: #97887a;
-
-  --cta-bg: #241c16;
-  --cta-hover: #3a2e25;
-  --cta-fg: #fffdf9;
-
-  --accent: #c85334;
-  --accent-hover: #af4225;
-  --accent-soft: rgba(200, 83, 52, 0.1);
-  --accent-on: #fffdf9;
-
-  --sage: #3f6b4b;
-  --sage-soft: rgba(63, 107, 75, 0.11);
-
-  --code-inline-bg: rgba(242, 234, 223, 0.85);
-  --code-inline-fg: #a53d22;
-  --code-block-bg: rgba(250, 246, 240, 0.9);
-}
-
-/* Atmosphere 3: 青瓷微雨 (Celadon · Serene Jade Light) */
-html[data-atmosphere='celadon'] {
-  color-scheme: light;
-  --bg-canvas: #edf3ef;
-  --orb-1: rgba(169, 217, 198, 0.52);
-  --orb-2: rgba(188, 215, 235, 0.48);
-  --orb-3: rgba(235, 228, 202, 0.45);
-
-  --glass-bg: rgba(252, 255, 253, 0.78);
-  --glass-bg-hover: rgba(255, 255, 255, 0.92);
-  --glass-rail: rgba(249, 253, 250, 0.65);
-  --glass-subtle: rgba(241, 248, 244, 0.76);
-  --bg-card: #fcfefd;
-  --bg-subtle: rgba(240, 246, 243, 0.88);
-  --bg-soft: rgba(226, 236, 231, 0.76);
-  --bg-hover: rgba(20, 38, 30, 0.048);
-  --bg-overlay: rgba(16, 28, 22, 0.36);
-
-  --glass-border: rgba(255, 255, 255, 0.86);
-  --border-warm: rgba(22, 46, 36, 0.085);
-  --border-strong: rgba(22, 46, 36, 0.16);
-
-  --ink-primary: #141f1a;
-  --ink-secondary: #4a5e54;
-  --ink-muted: #7f948a;
-
-  --cta-bg: #172720;
-  --cta-hover: #284035;
-  --cta-fg: #fcfefd;
-
-  --accent: #2c6e58;
-  --accent-hover: #205745;
-  --accent-soft: rgba(44, 110, 88, 0.11);
-  --accent-on: #fcfefd;
-
-  --sage: #2c6e58;
-  --sage-soft: rgba(44, 110, 88, 0.11);
-
-  --code-inline-bg: rgba(229, 239, 234, 0.88);
-  --code-inline-fg: #1d5744;
-  --code-block-bg: rgba(243, 248, 245, 0.9);
-}
-
-/* Atmosphere 4: 极光暗夜 (Aurora · Obsidian Glass Dark) */
-html[data-atmosphere='aurora'],
-html[data-theme='dark'] {
+/* Theme 3: 暗影松青 (Emerald · Dark) */
+html[data-atmosphere='emerald'] {
   color-scheme: dark;
-  --bg-canvas: #0c0f16;
-  --orb-1: rgba(58, 92, 168, 0.32);
-  --orb-2: rgba(114, 72, 148, 0.24);
-  --orb-3: rgba(46, 128, 116, 0.24);
+  --bg-canvas: #080c0b;
+  --horizon-1: rgba(52, 211, 153, 0.14);
+  --horizon-2: rgba(56, 189, 248, 0.09);
+  --grid-dot: rgba(255, 255, 255, 0.04);
 
-  --glass-bg: rgba(24, 28, 38, 0.72);
-  --glass-bg-hover: rgba(30, 35, 48, 0.85);
-  --glass-rail: rgba(20, 24, 34, 0.72);
-  --glass-subtle: rgba(31, 36, 48, 0.74);
-  --bg-card: #181c26;
-  --bg-subtle: rgba(31, 36, 48, 0.85);
-  --bg-soft: rgba(41, 47, 62, 0.78);
-  --bg-hover: rgba(255, 255, 255, 0.065);
-  --bg-overlay: rgba(4, 6, 12, 0.72);
+  --bg-rail: #0d1210;
+  --bg-card: #121816;
+  --bg-card-hover: #17201d;
+  --bg-composer: #141c19;
+  --bg-slot: #0a0f0d;
+  --bg-soft: #1a2320;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-overlay: rgba(4, 8, 6, 0.76);
 
-  --glass-border: rgba(255, 255, 255, 0.11);
-  --border-warm: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-warm: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --inner-glint: inset 0 1px 0 rgba(255, 255, 255, 0.055);
 
-  --ink-primary: #eef1f6;
-  --ink-secondary: #a2aab8;
-  --ink-muted: #6c7484;
+  --ink-primary: #f1f6f4;
+  --ink-secondary: #98aba4;
+  --ink-muted: #60726b;
 
-  --cta-bg: #eef1f6;
-  --cta-hover: #ffffff;
-  --cta-fg: #0c0f16;
+  --cta-bg: #34d399;
+  --cta-hover: #4ae2aa;
+  --cta-fg: #07130f;
 
-  --accent: #e5795e;
-  --accent-hover: #ef9179;
-  --accent-soft: rgba(229, 121, 94, 0.16);
-  --accent-on: #0c0f16;
+  --accent: #34d399;
+  --accent-hover: #52e0ad;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-on: #07130f;
 
-  --sage: #7bc496;
-  --sage-soft: rgba(123, 196, 150, 0.16);
+  --sage: #34d399;
+  --sage-soft: rgba(52, 211, 153, 0.14);
 
-  --danger: #eb7c6e;
-  --danger-soft: rgba(235, 124, 110, 0.16);
-  --star-color: #eab95c;
-  --warning: #eab95c;
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --star-color: #fbbf24;
+  --warning: #fbbf24;
 
-  --code-inline-bg: rgba(40, 46, 62, 0.88);
-  --code-inline-fg: #f0a18a;
-  --code-block-bg: rgba(15, 18, 26, 0.9);
+  --code-inline-bg: #192420;
+  --code-inline-fg: #6ee7b7;
+  --code-block-bg: #0a0f0d;
 
-  --kind-bookmark-fg: #82b8f5;
-  --kind-bookmark-bg: rgba(130, 184, 245, 0.15);
-  --kind-vault-fg: #e8b07d;
-  --kind-vault-bg: rgba(232, 176, 125, 0.15);
-  --kind-file-fg: #7bc496;
-  --kind-file-bg: rgba(123, 196, 150, 0.15);
-  --kind-article-fg: #eb909e;
-  --kind-article-bg: rgba(235, 144, 158, 0.15);
-  --kind-quote-fg: #b8a3f0;
-  --kind-quote-bg: rgba(184, 163, 240, 0.15);
-  --kind-note-fg: #a2aab8;
-  --kind-note-bg: rgba(162, 170, 184, 0.14);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card-hover: 0 10px 28px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-composer: 0 18px 46px -14px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.78);
+}
 
-  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.34), 0 14px 36px -10px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.45), 0 20px 44px -10px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --shadow-rail: 0 12px 36px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-nav-active: 0 2px 10px rgba(0, 0, 0, 0.35);
-  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
-  --shadow-modal: 0 30px 76px rgba(0, 0, 0, 0.72);
+/* Theme 4: 极简晨光 (Daylight · Crisp Light Fallback) */
+html[data-atmosphere='daylight'] {
+  color-scheme: light;
+  --bg-canvas: #f5f6f8;
+  --horizon-1: rgba(224, 72, 72, 0.08);
+  --horizon-2: rgba(94, 106, 210, 0.07);
+  --grid-dot: rgba(15, 23, 42, 0.055);
+
+  --bg-rail: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #ffffff;
+  --bg-composer: #ffffff;
+  --bg-slot: #f6f7f9;
+  --bg-soft: #eef0f4;
+  --bg-hover: rgba(15, 23, 42, 0.045);
+  --bg-overlay: rgba(15, 23, 42, 0.36);
+
+  --border-warm: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --inner-glint: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --ink-primary: #111318;
+  --ink-secondary: #525866;
+  --ink-muted: #8b92a1;
+
+  --cta-bg: #111318;
+  --cta-hover: #252933;
+  --cta-fg: #ffffff;
+
+  --accent: #e04848;
+  --accent-hover: #c93737;
+  --accent-soft: rgba(224, 72, 72, 0.1);
+  --accent-on: #ffffff;
+
+  --sage: #1f7a58;
+  --sage-soft: rgba(31, 122, 88, 0.1);
+
+  --dot-bookmark: #0284c7;
+  --dot-vault: #d97706;
+  --dot-file: #059669;
+  --dot-article: #e04848;
+  --dot-quote: #7c3aed;
+  --dot-note: #64748b;
+
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.09);
+  --star-color: #c28014;
+  --warning: #c28014;
+
+  --code-inline-bg: #f1f3f7;
+  --code-inline-fg: #c93737;
+  --code-block-bg: #f7f8fa;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 4px 14px -2px rgba(15, 23, 42, 0.08);
+  --shadow-composer: 0 6px 20px -6px rgba(15, 23, 42, 0.07);
+  --shadow-popover: 0 12px 32px rgba(15, 23, 42, 0.14);
+  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.22);
 }
 
 :root {
   /* Compatibility aliases for Docs / Share / Modals */
-  --paper-nav: var(--bg-canvas);
-  --paper-list: var(--bg-subtle);
+  --paper-nav: var(--bg-rail);
+  --paper-list: var(--bg-slot);
   --paper-canvas: var(--bg-card);
-  --paper-subtle: var(--bg-subtle);
+  --paper-subtle: var(--bg-slot);
   --paper-active: var(--accent-soft);
   --paper-hover: var(--bg-hover);
   --rule-hairline: var(--border-warm);

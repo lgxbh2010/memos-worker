@@ -17,34 +17,25 @@
     <script>
       (function () {
         var root = document.documentElement;
-        var savedAtmo = localStorage.getItem('memos-atmosphere-v6');
-        var savedTheme = localStorage.getItem('memos-theme') || 'system';
-        var atmo = 'mist';
-        if (
-          savedAtmo === 'mist' ||
-          savedAtmo === 'apricot' ||
-          savedAtmo === 'celadon' ||
-          savedAtmo === 'aurora'
-        ) {
-          atmo = savedAtmo;
-        } else if (
-          savedTheme === 'dark' ||
-          (savedTheme === 'system' &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches)
-        ) {
-          atmo = 'aurora';
-        }
-        var theme = atmo === 'aurora' ? 'dark' : 'light';
+        var savedAtmo = localStorage.getItem('memos-theme-b-v7');
+        var atmo =
+          savedAtmo === 'raycast' ||
+          savedAtmo === 'linear' ||
+          savedAtmo === 'emerald' ||
+          savedAtmo === 'daylight'
+            ? savedAtmo
+            : 'raycast';
+        var theme = atmo === 'daylight' ? 'light' : 'dark';
         var font = localStorage.getItem('memos-font-v6') || 'sans';
         root.setAttribute('data-atmosphere', atmo);
         root.setAttribute('data-theme', theme);
         root.setAttribute('data-font', font);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/docs-CQEBLs4Q.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/MarkdownBody-DvVGk1FM.js">
-    <link rel="modulepreload" crossorigin href="/assets/Toast-DLp_N8f5.js">
-    <link rel="stylesheet" crossorigin href="/assets/MarkdownBody-BDb6OHb6.css">
+    <script type="module" crossorigin src="/assets/docs-CHnIKj3P.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/MarkdownBody-D7IddgK3.js">
+    <link rel="modulepreload" crossorigin href="/assets/Toast-DO30YwTV.js">
+    <link rel="stylesheet" crossorigin href="/assets/MarkdownBody-ClkIsL-r.css">
   </head>
   <body>
     <div id="root"></div>

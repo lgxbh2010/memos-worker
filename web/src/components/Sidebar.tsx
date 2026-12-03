@@ -9,6 +9,7 @@ import {
   LogOut,
   Moon,
   RefreshCw,
+  Search,
   Settings,
   Star,
   Sun,
@@ -23,10 +24,13 @@ import {
   type FontStyle,
   type ResolvedTheme,
 } from '../lib/theme';
+import { KIND_LABELS, type NoteCardKind } from '../lib/noteClassifier';
 import { extractPreviewSnippet } from '../lib/markdown';
 import { formatCardTime } from '../lib/time';
 
 export type NavView = 'all' | 'favorites' | 'archived' | 'attachments';
+
+const MINI_STAT_KINDS: NoteCardKind[] = ['bookmark', 'vault', 'file', 'article'];
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -35,12 +39,16 @@ interface SidebarProps {
   onSelectView: (view: NavView) => void;
   activeTag: string | null;
   onSelectTag: (tag: string | null) => void;
+  activeKind: NoteCardKind | 'all';
+  onSelectKind: (kind: NoteCardKind | 'all') => void;
+  kindCounts: Partial<Record<NoteCardKind, number>>;
   stats: Stats | null;
   tags: TagInfo[];
   settings: UserSettings | null;
   walkNote: Note | null;
   onRefreshWalk: () => void;
   onOpenWalkNote: (note: Note) => void;
+  onOpenCommandPalette: () => void;
   atmosphere: AtmosphereId;
   onSelectAtmosphere: (id: AtmosphereId) => void;
   resolvedTheme: ResolvedTheme;
@@ -51,15 +59,6 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-function getTimeGreeting(): string {
-  const h = new Date().getHours();
-  if (h < 6) return '夜深了，记下此刻安静的思绪';
-  if (h < 11) return '早安，开启灵感的一天';
-  if (h < 14) return '午安，留住此刻想法';
-  if (h < 18) return '午后，喝杯茶记下随笔';
-  return '晚安，整理今日收获';
-}
-
 export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
@@ -67,12 +66,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectView,
   activeTag,
   onSelectTag,
+  activeKind,
+  onSelectKind,
+  kindCounts,
   stats,
   tags,
   settings,
   walkNote,
   onRefreshWalk,
   onOpenWalkNote,
+  onOpenCommandPalette,
   atmosphere,
   onSelectAtmosphere,
   resolvedTheme,
@@ -89,7 +92,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const activeFontMeta = FONT_OPTIONS.find((f) => f.id === fontStyle) || FONT_OPTIONS[0];
   const activeAtmoMeta = ATMOSPHERE_OPTIONS.find((a) => a.id === atmosphere) || ATMOSPHERE_OPTIONS[0];
-  const greeting = getTimeGreeting();
 
   const handleNav = (view: NavView) => {
     onSelectView(view);
@@ -99,28 +101,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <>
       <div className={`drawer-scrim ${mobileOpen ? 'open' : ''}`} onClick={onCloseMobile} />
-      <aside className={`rail-panel ${mobileOpen ? 'mobile-open' : ''}`} aria-label="控制台">
+      <aside className={`bento-rail ${mobileOpen ? 'mobile-open' : ''}`} aria-label="工作台命令栏">
         <div className="rail-masthead">
           <div className="rail-brand-top">
             <a href="/" className="brand">
               <span className="brand-mark" aria-hidden="true">M</span>
               <span>Memos</span>
             </a>
-            {mobileOpen && (
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={onCloseMobile}
-                aria-label="收起目录"
-              >
-                <X size={16} />
-              </button>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="rail-status-pill tabular" title="工作台已就绪">
+                <span className="rail-status-led" aria-hidden="true" />
+                <span>{stats ? `${stats.memos} 条` : '在线'}</span>
+              </span>
+              {mobileOpen && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={onCloseMobile}
+                  aria-label="收起侧栏"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
           </div>
-          <div className="rail-greeting">{greeting}</div>
-          <div className="rail-stats-line tabular">
-            {stats ? `${stats.memos} 条记录 · ${tags.length} 个标签` : '私人灵感画廊'}
-          </div>
+
+          <button
+            type="button"
+            className="rail-cmd-btn"
+            onClick={() => {
+              onOpenCommandPalette();
+              onCloseMobile();
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+              <Search size={13} />
+              <span>快速命令与全库检索</span>
+            </span>
+            <kbd className="kbd">⌘K</kbd>
+          </button>
         </div>
 
         <nav className="rail-nav" aria-label="视图">
@@ -133,10 +152,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
           >
             <span className="rail-nav-left">
-              <Inbox size={15.5} strokeWidth={1.7} />
-              <span>全部画廊</span>
+              <Inbox size={14.5} strokeWidth={1.7} />
+              <span>全部工作台</span>
             </span>
-            {stats && <span className="rail-nav-count tabular">{stats.memos}</span>}
+            {stats && <span className="rail-nav-count">{stats.memos}</span>}
           </button>
 
           {showFavorites && (
@@ -146,7 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => handleNav('favorites')}
             >
               <span className="rail-nav-left">
-                <Star size={15.5} strokeWidth={1.7} />
+                <Star size={14.5} strokeWidth={1.7} />
                 <span>珍藏</span>
               </span>
             </button>
@@ -159,7 +178,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => handleNav('archived')}
             >
               <span className="rail-nav-left">
-                <Archive size={15.5} strokeWidth={1.7} />
+                <Archive size={14.5} strokeWidth={1.7} />
                 <span>归档箱</span>
               </span>
             </button>
@@ -171,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => handleNav('attachments')}
           >
             <span className="rail-nav-left">
-              <FileStack size={15.5} strokeWidth={1.7} />
+              <FileStack size={14.5} strokeWidth={1.7} />
               <span>图片与附件</span>
             </span>
           </button>
@@ -179,29 +198,55 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {showDocs && (
             <a href="/docs.html" className="rail-nav-item">
               <span className="rail-nav-left">
-                <BookOpen size={15.5} strokeWidth={1.7} />
+                <BookOpen size={14.5} strokeWidth={1.7} />
                 <span>长文档库</span>
               </span>
             </a>
           )}
         </nav>
 
+        {activeView !== 'attachments' && (
+          <div className="bento-mini-stats" aria-label="类型速览">
+            {MINI_STAT_KINDS.map((kind) => {
+              const count = kindCounts[kind] || 0;
+              const isSelected = activeKind === kind;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  className={`bento-mini-tile ${isSelected ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelectKind(isSelected ? 'all' : kind);
+                    onCloseMobile();
+                  }}
+                >
+                  <span className="bento-mini-top">
+                    <span>{KIND_LABELS[kind]}</span>
+                    <span className={`kind-dot ${kind}`} aria-hidden="true" />
+                  </span>
+                  <span className="bento-mini-num">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {walkNote && (
-          <section className="walk-card" aria-label="随机漫步">
+          <section className="walk-card" aria-label="随机回顾">
             <div className="walk-head">
               <span className="walk-badge">
                 <Compass size={11.5} />
-                <span>随机漫步</span>
+                <span>随机回顾</span>
               </span>
               <button
                 type="button"
                 className="icon-btn"
-                style={{ width: 24, height: 24 }}
+                style={{ width: 22, height: 22 }}
                 onClick={onRefreshWalk}
                 title="换一篇回顾"
                 aria-label="换一篇回顾"
               >
-                <RefreshCw size={12.5} />
+                <RefreshCw size={12} />
               </button>
             </div>
             <button
@@ -214,7 +259,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="点击大窗重温此篇"
             >
               <div className="walk-snippet">
-                {extractPreviewSnippet(walkNote.content, 82) || '[图片或附件记录]'}
+                {extractPreviewSnippet(walkNote.content, 76) || '[图片或附件记录]'}
               </div>
               <div className="walk-date tabular">{formatCardTime(walkNote.created_at)}</div>
             </button>
@@ -228,8 +273,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {tags.length > 0 && <span className="tabular">{tags.length}</span>}
             </div>
             {tags.length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                写下 #标签 即可自动归类
+              <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
+                写下 #标签 自动归档
               </div>
             ) : (
               <div className="rail-tags-wrap">
@@ -244,9 +289,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onCloseMobile();
                     }}
                   >
-                    <Hash size={11} />
+                    <Hash size={10.5} />
                     <span>{tag.name}</span>
-                    <span className="tag-pill-count tabular">{tag.count}</span>
+                    <span className="tag-pill-count">{tag.count}</span>
                   </button>
                 ))}
               </div>
@@ -256,8 +301,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <div className="rail-controls-block">
           <div className="atmo-row">
-            <span className="atmo-label">氛围 · {activeAtmoMeta.label}</span>
-            <div className="atmo-dots" role="radiogroup" aria-label="氛围主题">
+            <span className="atmo-label">主题 · {activeAtmoMeta.label}</span>
+            <div className="atmo-dots" role="radiogroup" aria-label="工作台主题">
               {ATMOSPHERE_OPTIONS.map((item) => (
                 <button
                   key={item.id}
@@ -281,19 +326,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onCycleFontStyle}
               title={`阅读字体：${activeFontMeta.label}（点击切换）`}
             >
-              <Type size={12} />
+              <Type size={11.5} />
               <span>{activeFontMeta.label}</span>
             </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <button
                 type="button"
                 className="icon-btn"
                 onClick={onToggleTheme}
-                title={resolvedTheme === 'dark' ? '切回浅色氛围' : '切换极光暗夜'}
-                aria-label="切换主题"
+                title={resolvedTheme === 'dark' ? '切至极简晨光' : '切回暗夜模式'}
+                aria-label="切换明暗"
               >
-                {resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+                {resolvedTheme === 'dark' ? <Sun size={14.5} /> : <Moon size={14.5} />}
               </button>
               <button
                 type="button"
@@ -302,7 +347,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title="偏好设置"
                 aria-label="偏好设置"
               >
-                <Settings size={15} />
+                <Settings size={14.5} />
               </button>
               <button
                 type="button"
@@ -311,7 +356,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title="退出登录"
                 aria-label="退出登录"
               >
-                <LogOut size={15} />
+                <LogOut size={14.5} />
               </button>
             </div>
           </div>

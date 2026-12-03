@@ -1,12 +1,12 @@
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 export type FontStyle = 'sans' | 'serif' | 'wenkai';
-export type AtmosphereId = 'mist' | 'apricot' | 'celadon' | 'aurora';
+export type AtmosphereId = 'raycast' | 'linear' | 'emerald' | 'daylight';
 
 const THEME_KEY = 'memos-theme';
 const FONT_KEY = 'memos-font-v6';
-const ATMO_KEY = 'memos-atmosphere-v6';
-const LAST_LIGHT_ATMO_KEY = 'memos-atmosphere-light-v6';
+const ATMO_KEY = 'memos-theme-b-v7';
+const LAST_DARK_ATMO_KEY = 'memos-theme-b-dark-v7';
 
 export const ATMOSPHERE_OPTIONS: Array<{
   id: AtmosphereId;
@@ -14,10 +14,10 @@ export const ATMOSPHERE_OPTIONS: Array<{
   mode: ResolvedTheme;
   swatch: string;
 }> = [
-  { id: 'mist', label: '晨雾白玉', mode: 'light', swatch: 'linear-gradient(135deg, #dce6f5 0%, #f6e7dc 100%)' },
-  { id: 'apricot', label: '暖杏晨光', mode: 'light', swatch: 'linear-gradient(135deg, #f8e1cc 0%, #f4ede3 100%)' },
-  { id: 'celadon', label: '青瓷微雨', mode: 'light', swatch: 'linear-gradient(135deg, #d7ebe2 0%, #ecefe6 100%)' },
-  { id: 'aurora', label: '极光暗夜', mode: 'dark', swatch: 'linear-gradient(135deg, #1b2842 0%, #261b2f 100%)' },
+  { id: 'raycast', label: '曜石炽红', mode: 'dark', swatch: 'linear-gradient(135deg, #161820 0%, #ff6363 100%)' },
+  { id: 'linear', label: '深空星靛', mode: 'dark', swatch: 'linear-gradient(135deg, #10121b 0%, #6e7bf2 100%)' },
+  { id: 'emerald', label: '暗影松青', mode: 'dark', swatch: 'linear-gradient(135deg, #0d1512 0%, #34d399 100%)' },
+  { id: 'daylight', label: '极简晨光', mode: 'light', swatch: 'linear-gradient(135deg, #f5f6f8 0%, #e04848 100%)' },
 ];
 
 export const FONT_OPTIONS: Array<{ id: FontStyle; label: string; short: string }> = [
@@ -28,17 +28,16 @@ export const FONT_OPTIONS: Array<{ id: FontStyle; label: string; short: string }
 
 export function getAtmosphere(): AtmosphereId {
   const raw = localStorage.getItem(ATMO_KEY);
-  if (raw === 'mist' || raw === 'apricot' || raw === 'celadon' || raw === 'aurora') {
+  if (raw === 'raycast' || raw === 'linear' || raw === 'emerald' || raw === 'daylight') {
     return raw;
   }
-  const resolved = resolveTheme(getThemePreference());
-  return resolved === 'dark' ? 'aurora' : 'mist';
+  return 'raycast';
 }
 
-export function getLastLightAtmosphere(): Exclude<AtmosphereId, 'aurora'> {
-  const raw = localStorage.getItem(LAST_LIGHT_ATMO_KEY);
-  if (raw === 'mist' || raw === 'apricot' || raw === 'celadon') return raw;
-  return 'mist';
+export function getLastDarkAtmosphere(): Exclude<AtmosphereId, 'daylight'> {
+  const raw = localStorage.getItem(LAST_DARK_ATMO_KEY);
+  if (raw === 'raycast' || raw === 'linear' || raw === 'emerald') return raw;
+  return 'raycast';
 }
 
 export function applyAtmosphere(id: AtmosphereId): {
@@ -46,13 +45,13 @@ export function applyAtmosphere(id: AtmosphereId): {
   resolvedTheme: ResolvedTheme;
 } {
   localStorage.setItem(ATMO_KEY, id);
-  if (id !== 'aurora') {
-    localStorage.setItem(LAST_LIGHT_ATMO_KEY, id);
-    localStorage.setItem(THEME_KEY, 'light');
-  } else {
+  if (id !== 'daylight') {
+    localStorage.setItem(LAST_DARK_ATMO_KEY, id);
     localStorage.setItem(THEME_KEY, 'dark');
+  } else {
+    localStorage.setItem(THEME_KEY, 'light');
   }
-  const resolvedTheme: ResolvedTheme = id === 'aurora' ? 'dark' : 'light';
+  const resolvedTheme: ResolvedTheme = id === 'daylight' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-atmosphere', id);
   document.documentElement.setAttribute('data-theme', resolvedTheme);
   return { atmosphere: id, resolvedTheme };
@@ -61,21 +60,18 @@ export function applyAtmosphere(id: AtmosphereId): {
 export function getThemePreference(): ThemePreference {
   const raw = localStorage.getItem(THEME_KEY);
   if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
-  return 'system';
+  return 'dark';
 }
 
 export function resolveTheme(pref: ThemePreference): ResolvedTheme {
   if (pref === 'light' || pref === 'dark') return pref;
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark';
-  }
-  return 'light';
+  return 'dark';
 }
 
 export function applyTheme(pref: ThemePreference): ResolvedTheme {
   localStorage.setItem(THEME_KEY, pref);
   const resolved = resolveTheme(pref);
-  const targetAtmo: AtmosphereId = resolved === 'dark' ? 'aurora' : getLastLightAtmosphere();
+  const targetAtmo: AtmosphereId = resolved === 'light' ? 'daylight' : getLastDarkAtmosphere();
   localStorage.setItem(ATMO_KEY, targetAtmo);
   document.documentElement.setAttribute('data-atmosphere', targetAtmo);
   document.documentElement.setAttribute('data-theme', resolved);
