@@ -6,49 +6,54 @@
  *   3. 暖白纸面 + 细发丝线 + 极淡纸纹，代替通用的白卡灰阴影
  * ===================================================================== */
 
-/* ---------- Tokens：中深灰画布（默认） ---------- */
+/* ---------- Tokens：冷石板灰 × 黛青蓝（默认） ---------- */
 html,
 html[data-atmosphere='paper'] {
   --bg-canvas: #62666e;
-  --glow-top-1: rgba(255, 255, 255, 0.03);
-  --glow-top-2: rgba(180, 190, 210, 0.03);
+  --glow-top-1: rgba(255, 255, 255, 0.04);
+  --glow-top-2: rgba(140, 175, 230, 0.05);
 
-  --bg-nav: rgba(74, 78, 86, 0.92);
-  --bg-card: #ffffff;
+  --bg-nav: rgba(68, 72, 80, 0.92);
+  --bg-card: #f9fafb;
   --bg-card-hover: #ffffff;
-  --bg-slot: #f6f7f9;
-  --bg-soft: #eaedf1;
-  --bg-hover: rgba(64, 44, 20, 0.05);
-  --bg-overlay: rgba(31, 27, 22, 0.38);
+  --bg-slot: #f0f2f6;
+  --bg-soft: #e5e8ef;
+  --bg-hover: rgba(31, 35, 43, 0.055);
+  --bg-overlay: rgba(24, 27, 33, 0.52);
 
-  --border-warm: rgba(24, 26, 31, 0.085);
-  --border-strong: rgba(24, 26, 31, 0.18);
+  --border-warm: rgba(31, 35, 43, 0.09);
+  --border-strong: rgba(31, 35, 43, 0.18);
 
-  --ink-primary: #1f2226;
-  --ink-secondary: #565b64;
-  --ink-muted: #8b919c;
+  --ink-primary: #1b1f26;
+  --ink-secondary: #4c5360;
+  --ink-muted: #7c8492;
 
-  --cta-bg: #1f2226;
-  --cta-hover: #343840;
-  --cta-fg: #ffffff;
+  --cta-bg: #252a33;
+  --cta-hover: #363d4a;
+  --cta-fg: #f9fafb;
 
-  --accent: #b5442b;
-  --accent-hover: #9a3722;
-  --accent-soft: rgba(181, 68, 43, 0.085);
+  --accent: #2d5da1;
+  --accent-hover: #224982;
+  --accent-soft: rgba(45, 93, 161, 0.095);
 
-  --sage: #4f6b4a;
-  --sage-soft: rgba(79, 107, 74, 0.1);
+  --sage: #2e6f5e;
+  --sage-soft: rgba(46, 111, 94, 0.1);
 
-  --code-inline-bg: #f1ebdf;
-  --code-inline-fg: #8a3a24;
-  --code-block-bg: #f7f3ea;
+  --danger: #c43d4b;
+  --danger-soft: rgba(196, 61, 75, 0.09);
+  --star-color: #b47b18;
+  --warning: #b47b18;
 
-  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.12), 0 10px 24px -10px rgba(0, 0, 0, 0.22);
-  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.16), 0 18px 34px -12px rgba(0, 0, 0, 0.3);
-  --shadow-popover: 0 14px 36px -10px rgba(64, 44, 20, 0.26);
-  --shadow-modal: 0 30px 80px -20px rgba(31, 27, 22, 0.4);
+  --code-inline-bg: #ebeef4;
+  --code-inline-fg: #244b85;
+  --code-block-bg: #f0f2f6;
 
-  --grain-opacity: 0.04;
+  --shadow-card: 0 1px 2px rgba(18, 22, 28, 0.12), 0 10px 24px -10px rgba(18, 22, 28, 0.24);
+  --shadow-card-hover: 0 4px 12px rgba(18, 22, 28, 0.16), 0 18px 34px -12px rgba(18, 22, 28, 0.32);
+  --shadow-popover: 0 14px 36px -10px rgba(18, 22, 28, 0.28);
+  --shadow-modal: 0 28px 72px -16px rgba(15, 18, 24, 0.48);
+
+  --grain-opacity: 0.03;
 }
 
 /* ---------- Tokens：静夜墨蓝（深色）微调为墨色暖夜，减少「GitHub 暗色」感 ---------- */
@@ -110,7 +115,7 @@ html[data-theme] {
   inset: 0;
   opacity: var(--grain-opacity, 0.2);
   mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0 0.12 0 0 0 0.5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.22 0 0 0 0 0.26 0 0 0 0.5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
 html[data-theme='dark'] .ambient-backdrop::after,
@@ -151,7 +156,7 @@ h1, h2, h3, .vault-title, .file-card-title, .article-headline, .walk-snippet {
   height: 28px;
   border-radius: 7px;
   background: var(--accent);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28), 0 1px 2px rgba(64, 44, 20, 0.2);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28), 0 1px 2px rgba(18, 22, 28, 0.22);
   font-size: 15px;
   font-weight: 700;
 }
@@ -179,13 +184,13 @@ h1, h2, h3, .vault-title, .file-card-title, .article-headline, .walk-snippet {
   font-weight: 600;
   padding: 1px 6px;
   background: var(--accent);
-  color: #fffdf8;
+  color: #f9fafb;
 }
 
 .stage-search {
   height: 38px;
   background: var(--bg-card);
-  box-shadow: 0 1px 2px rgba(64, 44, 20, 0.04) inset;
+  box-shadow: 0 1px 2px rgba(18, 22, 28, 0.05) inset;
 }
 
 .stage-search-input {
@@ -317,7 +322,7 @@ h1, h2, h3, .vault-title, .file-card-title, .article-headline, .walk-snippet {
   background: var(--bg-card);
   color: var(--ink-primary);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(64, 44, 20, 0.1), 0 0 0 1px var(--border-warm);
+  box-shadow: 0 1px 2px rgba(18, 22, 28, 0.12), 0 0 0 1px var(--border-warm);
 }
 
 .toolbar-right .btn {
@@ -412,7 +417,7 @@ html .journal-card .bookmark-banner[class*='tone-']:hover {
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  box-shadow: 0 1px 2px rgba(64, 44, 20, 0.06);
+  box-shadow: 0 1px 2px rgba(18, 22, 28, 0.08);
 }
 
 .bookmark-host {
@@ -697,6 +702,14 @@ html[data-atmosphere='paper'] .top-navbar .brand {
   color: #f3f4f6;
 }
 
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .brand-mark,
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .top-nav-count,
+html[data-atmosphere='paper'] .top-navbar .brand-mark,
+html[data-atmosphere='paper'] .top-navbar .top-nav-count {
+  background: #3b74c7;
+  color: #ffffff;
+}
+
 html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .top-nav-pill,
 html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .icon-btn,
 html[data-atmosphere='paper'] .top-navbar .top-nav-pill,
@@ -771,9 +784,9 @@ html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .kind-chip
 html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .toolbar-right .btn.btn-primary,
 html[data-atmosphere='paper'] .gallery-toolbar .kind-chip.active,
 html[data-atmosphere='paper'] .gallery-toolbar .toolbar-right .btn.btn-primary {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: #1f2226;
+  background: #f9fafb;
+  border-color: #f9fafb;
+  color: #1b1f26;
 }
 
 html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .tag-pill-btn,
@@ -785,9 +798,9 @@ html[data-atmosphere='paper'] .gallery-toolbar .tag-pill-btn {
 
 html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .tag-pill-btn.active,
 html[data-atmosphere='paper'] .gallery-toolbar .tag-pill-btn.active {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: #1f2226;
+  background: #f9fafb;
+  border-color: #f9fafb;
+  color: #1b1f26;
 }
 
 html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .view-mode-switch,
@@ -808,8 +821,8 @@ html[data-atmosphere='paper'] .gallery-toolbar .view-mode-btn:hover {
 
 html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .view-mode-btn.active,
 html[data-atmosphere='paper'] .gallery-toolbar .view-mode-btn.active {
-  background: #ffffff;
-  color: #1f2226;
+  background: #f9fafb;
+  color: #1b1f26;
   box-shadow: none;
 }
 
