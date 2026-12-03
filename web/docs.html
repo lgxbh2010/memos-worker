@@ -34,11 +34,9 @@
               ? 'dark'
               : 'light'
             : saved;
-        var palette = localStorage.getItem('memos-palette') || 'jade';
         var font = localStorage.getItem('memos-font') || 'sans';
         var root = document.documentElement;
         root.setAttribute('data-theme', resolved);
-        root.setAttribute('data-palette', palette);
         root.setAttribute('data-font', font);
       })();
     </script>

@@ -1,22 +1,14 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import type { UserSettings } from '../types/memo';
-import {
-  FONT_OPTIONS,
-  PALETTE_OPTIONS,
-  type FontStyle,
-  type PaletteId,
-  type ThemePreference,
-} from '../lib/theme';
+import { FONT_OPTIONS, type FontStyle, type ThemePreference } from '../lib/theme';
 
 interface SettingsModalProps {
   open: boolean;
   settings: UserSettings | null;
   themePref: ThemePreference;
-  palette: PaletteId;
   fontStyle: FontStyle;
   onChangeThemePref: (pref: ThemePreference) => void;
-  onChangePalette: (palette: PaletteId) => void;
   onChangeFontStyle: (font: FontStyle) => void;
   onSave: (next: UserSettings) => Promise<void>;
   onClose: () => void;
@@ -26,10 +18,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   settings,
   themePref,
-  palette,
   fontStyle,
   onChangeThemePref,
-  onChangePalette,
   onChangeFontStyle,
   onSave,
   onClose,
@@ -62,7 +52,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3 className="modal-title">外观与偏好设置</h3>
+          <h3 className="modal-title">偏好设置</h3>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
             <X size={16} />
           </button>
@@ -70,13 +60,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="modal-body">
           <div className="field" style={{ marginBottom: 0 }}>
-            <label>明暗模式</label>
+            <label>纸面明暗</label>
             <div style={{ display: 'flex', gap: 6 }}>
               {(
                 [
                   { id: 'system', label: '跟随系统' },
-                  { id: 'light', label: '浅色' },
-                  { id: 'dark', label: '深色' },
+                  { id: 'light', label: '浅色和纸' },
+                  { id: 'dark', label: '深色炭纸' },
                 ] as const
               ).map((item) => (
                 <button
@@ -86,31 +76,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={() => onChangeThemePref(item.id)}
                 >
                   {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label>主题配色</label>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {PALETTE_OPTIONS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`btn ${palette === item.id ? 'btn-primary' : ''}`}
-                  onClick={() => onChangePalette(item.id)}
-                >
-                  <span
-                    style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: 99,
-                      background: item.swatch,
-                      display: 'inline-block',
-                    }}
-                  />
-                  <span>{item.label}</span>
                 </button>
               ))}
             </div>
@@ -137,14 +102,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {(
                 [
-                  ['showHeatmap', '显示记录热力图'],
-                  ['showTags', '显示标签列表'],
+                  ['showTags', '显示标签目录'],
                   ['showFavorites', '启用收藏夹'],
                   ['showArchive', '启用归档箱'],
                   ['showDocs', '显示长文档知识库入口'],
                   ['enablePinning', '启用笔记置顶'],
                   ['enableSharing', '启用公开分享'],
-                  ['enableContentTruncation', '长笔记自动折叠预览'],
                 ] as const
               ).map(([key, label]) => (
                 <label
@@ -154,7 +117,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     fontSize: 13.5,
-                    color: 'var(--text-primary)',
+                    color: 'var(--ink-primary)',
                     cursor: 'pointer',
                   }}
                 >
@@ -163,7 +126,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="checkbox"
                     checked={Boolean(draft[key])}
                     onChange={() => toggle(key)}
-                    style={{ accentColor: 'var(--accent)', width: 16, height: 16 }}
+                    style={{ accentColor: 'var(--seal-red)', width: 15, height: 15 }}
                   />
                 </label>
               ))}

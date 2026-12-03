@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookText, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { api } from '../lib/api';
 
 interface LoginViewProps {
@@ -9,8 +9,8 @@ interface LoginViewProps {
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
-  title = 'Memos 私人知识库',
-  subtitle = '登录后即可速记、全文检索与管理附件',
+  title = 'Memos · 私人书房',
+  subtitle = '登录后即可安静阅读、撰写随记与管理文档',
   onSuccess,
 }) => {
   const [username, setUsername] = useState('');
@@ -41,9 +41,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       <form className="auth-card" onSubmit={handleSubmit}>
         <div className="auth-header">
           <div className="brand">
-            <span className="brand-mark">
-              <BookText size={14} strokeWidth={1.8} />
-            </span>
+            <span className="seal-dot" aria-hidden="true" />
             <span>{title}</span>
           </div>
           <p className="auth-subtitle">{subtitle}</p>

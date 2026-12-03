@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookText, Download, ExternalLink, FileText, Moon, Paperclip, Sun } from 'lucide-react';
+import { Download, ExternalLink, FileText, Moon, Paperclip, Sun } from 'lucide-react';
 import type { PublicNote } from '../types/memo';
 import { api } from '../lib/api';
 import { formatBytes, formatFullTime } from '../lib/time';
@@ -51,9 +51,7 @@ export const ShareApp: React.FC = () => {
       <div className="share-container">
         <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <a href="/" className="brand" style={{ textDecoration: 'none' }}>
-            <span className="brand-mark">
-              <BookText size={14} strokeWidth={1.8} />
-            </span>
+            <span className="seal-dot" aria-hidden="true" />
             <span>Memos · 公开分享</span>
           </a>
 

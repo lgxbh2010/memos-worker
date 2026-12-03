@@ -15,13 +15,13 @@ import { MarkdownBody } from './MarkdownBody';
 
 const DRAFT_KEY = 'memos-v2-draft';
 
-interface ComposerProps {
+interface PaperEditorProps {
   mode: 'create' | 'edit';
   initialContent?: string;
   existingFiles?: FileMeta[];
   tags: TagInfo[];
   settings: UserSettings | null;
-  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
+  autoFocus?: boolean;
   onSubmit: (payload: {
     content: string;
     newFiles: File[];
@@ -32,19 +32,18 @@ interface ComposerProps {
   onNotify: (msg: string, kind?: 'info' | 'error') => void;
 }
 
-export const Composer: React.FC<ComposerProps> = ({
+export const PaperEditor: React.FC<PaperEditorProps> = ({
   mode,
   initialContent = '',
   existingFiles = [],
   tags,
   settings,
-  inputRef,
+  autoFocus = true,
   onSubmit,
   onCancel,
   onNotify,
 }) => {
-  const localRef = useRef<HTMLTextAreaElement | null>(null);
-  const textareaRef = inputRef || localRef;
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -66,6 +65,12 @@ export const Composer: React.FC<ComposerProps> = ({
   const [tagCursor, setTagCursor] = useState(0);
 
   useEffect(() => {
+    if (autoFocus && !previewMode) {
+      window.setTimeout(() => textareaRef.current?.focus(), 20);
+    }
+  }, [autoFocus, previewMode]);
+
+  useEffect(() => {
     if (mode === 'create') {
       if (content) {
         localStorage.setItem(DRAFT_KEY, content);
@@ -79,8 +84,8 @@ export const Composer: React.FC<ComposerProps> = ({
     const el = textareaRef.current;
     if (!el || previewMode) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, 96), 460)}px`;
-  }, [content, previewMode, textareaRef]);
+    el.style.height = `${Math.max(el.scrollHeight, 360)}px`;
+  }, [content, previewMode]);
 
   const filteredTags = useMemo(() => {
     if (!tagQuery) return [];
@@ -191,7 +196,7 @@ export const Composer: React.FC<ComposerProps> = ({
   const submitForm = async () => {
     const remainingExisting = existingFiles.filter((f) => !filesToDelete.includes(f.id));
     if (mode === 'create' && !content.trim() && newFiles.length === 0) {
-      onNotify('写点什么再发布吧', 'error');
+      onNotify('写点什么再保存吧', 'error');
       return;
     }
     if (
@@ -250,7 +255,7 @@ export const Composer: React.FC<ComposerProps> = ({
       void submitForm();
       return;
     }
-    if (e.key === 'Escape' && mode === 'edit' && onCancel) {
+    if (e.key === 'Escape' && onCancel) {
       e.preventDefault();
       onCancel();
     }
@@ -260,7 +265,8 @@ export const Composer: React.FC<ComposerProps> = ({
 
   return (
     <div
-      className={`composer ${dragOver ? 'drag-over' : ''}`}
+      className="paper-editor"
+      style={dragOver ? { outline: '1.5px dashed var(--seal-red)', outlineOffset: 10 } : undefined}
       onDragOver={(e) => {
         e.preventDefault();
         setDragOver(true);
@@ -268,20 +274,30 @@ export const Composer: React.FC<ComposerProps> = ({
       onDragLeave={() => setDragOver(false)}
       onDrop={handleDrop}
     >
-      {content.trim().length > 0 && (
-        <button
-          type="button"
-          className="composer-head-toggle"
-          onClick={() => setPreviewMode((v) => !v)}
-        >
-          {previewMode ? '继续编辑' : '预览'}
-        </button>
-      )}
+      <div className="paper-editor-header">
+        <span className="paper-editor-title">{mode === 'create' ? '新随记' : '编辑正文'}</span>
+        <div className="segmented">
+          <button
+            type="button"
+            className={!previewMode ? 'active' : ''}
+            onClick={() => setPreviewMode(false)}
+          >
+            撰写
+          </button>
+          <button
+            type="button"
+            className={previewMode ? 'active' : ''}
+            onClick={() => setPreviewMode(true)}
+          >
+            预览
+          </button>
+        </div>
+      </div>
 
       {!previewMode ? (
         <textarea
           ref={textareaRef}
-          className="composer-textarea"
+          className="paper-textarea"
           value={content}
           onChange={(e) => {
             setContent(e.target.value);
@@ -290,20 +306,25 @@ export const Composer: React.FC<ComposerProps> = ({
           onClick={(e) => updateTagSuggest(e.currentTarget.value, e.currentTarget.selectionStart)}
           onPaste={handlePaste}
           onKeyDown={handleKeyDown}
-          placeholder={
-            mode === 'create'
-              ? '记录此刻的想法、片段或待办…（支持 Markdown、粘贴截图与 #标签）'
-              : '编辑笔记正文...'
-          }
+          placeholder="落笔即存。支持 Markdown 语法、直接粘贴截图与 #标签 归档…"
         />
       ) : (
-        <div className="composer-preview">
-          <MarkdownBody content={content} />
+        <div className="paper-preview">
+          {content.trim() ? (
+            <MarkdownBody content={content} />
+          ) : (
+            <p style={{ color: 'var(--ink-muted)', fontSize: 14 }}>暂无预览内容</p>
+          )}
         </div>
       )}
 
       {tagQuery && filteredTags.length > 0 && !previewMode && (
-        <div className="tag-suggest-popover" role="listbox" aria-label="标签补全">
+        <div
+          className="tag-suggest-popover"
+          style={{ position: 'absolute', left: 0, bottom: 56 }}
+          role="listbox"
+          aria-label="标签补全"
+        >
           {filteredTags.map((t, idx) => (
             <button
               key={t.name}
@@ -315,7 +336,7 @@ export const Composer: React.FC<ComposerProps> = ({
               }}
             >
               <span>#{t.name}</span>
-              <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
                 {t.count}
               </span>
             </button>
@@ -324,7 +345,7 @@ export const Composer: React.FC<ComposerProps> = ({
       )}
 
       {(visibleExistingFiles.length > 0 || newFiles.length > 0) && (
-        <div className="composer-files">
+        <div className="paper-editor-files">
           {visibleExistingFiles.map((f) => (
             <span key={f.id} className="file-chip" title={f.name}>
               <Paperclip size={12} />
@@ -339,7 +360,11 @@ export const Composer: React.FC<ComposerProps> = ({
             </span>
           ))}
           {newFiles.map((f, idx) => (
-            <span key={`${f.name}-${idx}`} className="file-chip" title={`${f.name} (${formatBytes(f.size)})`}>
+            <span
+              key={`${f.name}-${idx}`}
+              className="file-chip"
+              title={`${f.name} (${formatBytes(f.size)})`}
+            >
               <Paperclip size={12} />
               <span>{f.name}</span>
               <button
@@ -354,15 +379,15 @@ export const Composer: React.FC<ComposerProps> = ({
         </div>
       )}
 
-      <div className="composer-footer">
-        <div className="composer-tools">
+      <div className="paper-editor-bar">
+        <div className="editor-tools">
           <button
             type="button"
             className="icon-btn"
             title="插入标签 (#)"
             onClick={() => insertAtCursor('#', ' ', '标签')}
           >
-            <Hash size={15} strokeWidth={1.7} />
+            <Hash size={15} strokeWidth={1.65} />
           </button>
           <button
             type="button"
@@ -370,7 +395,7 @@ export const Composer: React.FC<ComposerProps> = ({
             title="插入待办"
             onClick={() => insertAtCursor('- [ ] ', '', '待办事项')}
           >
-            <CheckSquare size={15} strokeWidth={1.7} />
+            <CheckSquare size={15} strokeWidth={1.65} />
           </button>
           <button
             type="button"
@@ -378,7 +403,7 @@ export const Composer: React.FC<ComposerProps> = ({
             title="插入代码块"
             onClick={() => insertAtCursor('```\n', '\n```', '代码内容')}
           >
-            <FileCode2 size={15} strokeWidth={1.7} />
+            <FileCode2 size={15} strokeWidth={1.65} />
           </button>
           <button
             type="button"
@@ -387,7 +412,7 @@ export const Composer: React.FC<ComposerProps> = ({
             disabled={uploadingImage}
             onClick={() => imageInputRef.current?.click()}
           >
-            {uploadingImage ? <Loader2 size={15} /> : <ImagePlus size={15} strokeWidth={1.7} />}
+            {uploadingImage ? <Loader2 size={15} /> : <ImagePlus size={15} strokeWidth={1.65} />}
           </button>
           <button
             type="button"
@@ -395,7 +420,7 @@ export const Composer: React.FC<ComposerProps> = ({
             title="添加附件"
             onClick={() => fileInputRef.current?.click()}
           >
-            <Paperclip size={15} strokeWidth={1.7} />
+            <Paperclip size={15} strokeWidth={1.65} />
           </button>
           <input
             ref={imageInputRef}
@@ -420,7 +445,7 @@ export const Composer: React.FC<ComposerProps> = ({
           />
         </div>
 
-        <div className="composer-actions">
+        <div className="editor-actions">
           {content.trim().length > 0 && (
             <span className="char-count">{content.trim().length} 字</span>
           )}
@@ -431,7 +456,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 alignItems: 'center',
                 gap: 5,
                 fontSize: 12,
-                color: 'var(--text-secondary)',
+                color: 'var(--ink-secondary)',
                 cursor: 'pointer',
               }}
             >
@@ -439,23 +464,23 @@ export const Composer: React.FC<ComposerProps> = ({
                 type="checkbox"
                 checked={!updateTimestamp}
                 onChange={(e) => setUpdateTimestamp(!e.target.checked)}
-                style={{ accentColor: 'var(--accent)' }}
+                style={{ accentColor: 'var(--seal-red)' }}
               />
               <span>保持原时间</span>
             </label>
           )}
-          {mode === 'edit' && onCancel && (
+          {onCancel && (
             <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={submitting}>
               取消
             </button>
           )}
           <button
             type="button"
-            className="btn btn-primary btn-pill"
+            className="btn btn-primary"
             onClick={() => void submitForm()}
             disabled={submitting || uploadingImage}
           >
-            <span>{submitting ? '保存中…' : mode === 'create' ? '发布' : '保存'}</span>
+            <span>{submitting ? '保存中…' : mode === 'create' ? '保存笔记' : '保存修改'}</span>
             <kbd className="kbd">⌘↵</kbd>
           </button>
         </div>
