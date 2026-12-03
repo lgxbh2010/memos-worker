@@ -9,7 +9,7 @@ interface LoginViewProps {
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
-  title = 'Memos · 私人书房',
+  title = 'Memos · 暖光手账',
   subtitle = '登录后即可安静阅读、撰写随记与管理文档',
   onSuccess,
 }) => {

@@ -84,7 +84,7 @@ export const PaperEditor: React.FC<PaperEditorProps> = ({
     const el = textareaRef.current;
     if (!el || previewMode) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.max(el.scrollHeight, 360)}px`;
+    el.style.height = `${Math.max(el.scrollHeight, 280)}px`;
   }, [content, previewMode]);
 
   const filteredTags = useMemo(() => {

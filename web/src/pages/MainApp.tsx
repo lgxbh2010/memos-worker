@@ -1,5 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Menu, PanelLeft, Search } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  Hash,
+  Layers,
+  Menu,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react';
 import type { Note, Stats, TagInfo, UserSettings } from '../types/memo';
 import { api, UnauthorizedError } from '../lib/api';
 import {
@@ -16,14 +24,24 @@ import {
 } from '../lib/theme';
 import { LoginView } from '../components/LoginView';
 import { Sidebar, type NavView } from '../components/Sidebar';
-import { NoteListPane } from '../components/NoteListPane';
-import { NoteCanvasPane } from '../components/NoteCanvasPane';
+import { JournalComposer } from '../components/JournalComposer';
+import { JournalCard } from '../components/JournalCard';
+import { ReaderSheetModal } from '../components/ReaderSheetModal';
 import { CommandPalette } from '../components/CommandPalette';
 import { AttachmentsView } from '../components/AttachmentsView';
 import { Lightbox } from '../components/Lightbox';
 import { ShareModal } from '../components/ShareModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { ToastStack, type ToastItem } from '../components/Toast';
+
+function estimateCardWeight(note: Note): number {
+  const lineBreaks = (note.content.match(/\n/g) || []).length;
+  const bodyLen = Math.min(note.content.length, 640);
+  const imgCount = (note.content.match(/!\[[^\]]*\]\(/g) || []).length;
+  const linkCount = (note.content.match(/https?:\/\//g) || []).length;
+  const fileCount = note.files?.length || 0;
+  return 110 + bodyLen * 0.42 + lineBreaks * 16 + imgCount * 140 + linkCount * 42 + fileCount * 36;
+}
 
 export const MainApp: React.FC = () => {
   const [authState, setAuthState] = useState<'checking' | 'authed' | 'unauthed'>('checking');
@@ -37,10 +55,9 @@ export const MainApp: React.FC = () => {
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
 
-  const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
-  const [creatingNew, setCreatingNew] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [mobilePane, setMobilePane] = useState<'list' | 'canvas'>('list');
+  const [readerState, setReaderState] = useState<{ noteId: number; edit: boolean } | null>(null);
+  const [composerFocusTick, setComposerFocusTick] = useState(0);
+  const [walkNoteId, setWalkNoteId] = useState<number | null>(null);
 
   const [stats, setStats] = useState<Stats | null>(null);
   const [tags, setTags] = useState<TagInfo[]>([]);
@@ -52,7 +69,6 @@ export const MainApp: React.FC = () => {
   );
   const [fontStyle, setFontStyle] = useState<FontStyle>(() => getFontStyle());
 
-  const [desktopNavCollapsed, setDesktopNavCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -62,6 +78,10 @@ export const MainApp: React.FC = () => {
   const [mergeIds, setMergeIds] = useState<number[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
+  const [wideGrid, setWideGrid] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1120 : true
+  );
+
   const toastSeq = useRef(1);
 
   const notify = useCallback((message: string, kind: 'info' | 'error' = 'info') => {
@@ -70,6 +90,12 @@ export const MainApp: React.FC = () => {
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 2600);
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setWideGrid(window.innerWidth >= 1120);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
   }, []);
 
   const handleThemeChange = useCallback((pref: ThemePreference) => {
@@ -97,7 +123,7 @@ export const MainApp: React.FC = () => {
     return () => mq.removeEventListener('change', onChange);
   }, [themePref]);
 
-  // Debounce middle-pane search input
+  // 2 chars 以上防抖检索后端 FTS；清空则复原
   useEffect(() => {
     const trimmed = searchInput.trim();
     if (!trimmed) {
@@ -107,7 +133,7 @@ export const MainApp: React.FC = () => {
     if (trimmed.length < 2) return;
     const t = window.setTimeout(() => {
       setSearchQuery(trimmed);
-    }, 200);
+    }, 220);
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
@@ -165,16 +191,7 @@ export const MainApp: React.FC = () => {
               archived: activeView === 'archived',
             });
 
-        setNotes((prev) => {
-          const next = append ? [...prev, ...res.notes] : res.notes;
-          if (!append) {
-            setSelectedNoteId((cur) => {
-              if (cur && next.some((n) => n.id === cur)) return cur;
-              return next[0]?.id ?? null;
-            });
-          }
-          return next;
-        });
+        setNotes((prev) => (append ? [...prev, ...res.notes] : res.notes));
         setHasMore(res.hasMore);
         setPage(targetPage);
       } catch (err) {
@@ -182,7 +199,7 @@ export const MainApp: React.FC = () => {
           setAuthState('unauthed');
           return;
         }
-        notify(err instanceof Error ? err.message : '加载笔记失败', 'error');
+        notify(err instanceof Error ? err.message : '加载手账失败', 'error');
       } finally {
         setLoadingNotes(false);
       }
@@ -210,6 +227,37 @@ export const MainApp: React.FC = () => {
     }
   }, []);
 
+  // 初始化并支持切换随机漫步卡片
+  const pickRandomWalk = useCallback(
+    (excludeId?: number | null) => {
+      if (notes.length === 0) {
+        setWalkNoteId(null);
+        return;
+      }
+      if (notes.length === 1) {
+        setWalkNoteId(notes[0].id);
+        return;
+      }
+      const candidates = notes.filter((n) => n.id !== excludeId);
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)] || notes[0];
+      setWalkNoteId(chosen.id);
+    },
+    [notes]
+  );
+
+  useEffect(() => {
+    if (notes.length > 0 && (!walkNoteId || !notes.some((n) => n.id === walkNoteId))) {
+      // 默认优先挑一条略旧一些的笔记做旧日重逢
+      const fallbackIdx = Math.min(notes.length - 1, Math.floor(notes.length / 2));
+      setWalkNoteId(notes[fallbackIdx]?.id ?? notes[0].id);
+    }
+  }, [notes, walkNoteId]);
+
+  const walkNote = useMemo(
+    () => notes.find((n) => n.id === walkNoteId) ?? null,
+    [notes, walkNoteId]
+  );
+
   const handleToggleMergeSelect = (id: number) => {
     setMergeIds((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
@@ -226,7 +274,6 @@ export const MainApp: React.FC = () => {
       setNotes((prev) =>
         prev.filter((n) => n.id !== sourceId).map((n) => (n.id === targetId ? merged : n))
       );
-      setSelectedNoteId(targetId);
       setMergeIds([]);
       setMergeMode(false);
       notify(`已将 #${sourceId} 合并到 #${targetId}`);
@@ -251,9 +298,6 @@ export const MainApp: React.FC = () => {
         const normal = prev.filter((n) => !Boolean(n.is_pinned));
         return [...pinned, created, ...normal];
       });
-      setSelectedNoteId(created.id);
-      setCreatingNew(false);
-      setEditing(false);
       void refreshSidebarStats();
     },
     [refreshSidebarStats]
@@ -276,31 +320,59 @@ export const MainApp: React.FC = () => {
 
   const handleNoteDeleted = useCallback(
     (id: number) => {
-      setNotes((prev) => {
-        const next = prev.filter((n) => n.id !== id);
-        setSelectedNoteId((cur) => (cur === id ? next[0]?.id ?? null : cur));
-        return next;
-      });
-      setEditing(false);
+      setNotes((prev) => prev.filter((n) => n.id !== id));
+      setReaderState((cur) => (cur?.noteId === id ? null : cur));
       void refreshSidebarStats();
     },
     [refreshSidebarStats]
   );
 
-  // Instant 1-char local filter while >=2 chars hit backend FTS
-  const visibleNotes =
-    searchInput.trim().length === 1
-      ? notes.filter((n) => n.content.toLowerCase().includes(searchInput.trim().toLowerCase()))
-      : notes;
+  // 1 字符本地即时过滤，>=2 字符后端检索
+  const visibleNotes = useMemo(() => {
+    if (searchInput.trim().length === 1) {
+      const q = searchInput.trim().toLowerCase();
+      return notes.filter((n) => n.content.toLowerCase().includes(q));
+    }
+    return notes;
+  }, [notes, searchInput]);
 
-  const activeNote =
-    visibleNotes.find((n) => n.id === selectedNoteId) ?? visibleNotes[0] ?? null;
+  // 2 栏平衡瀑布流（保持置顶在前）
+  const [leftCol, rightCol] = useMemo(() => {
+    const left: Note[] = [];
+    const right: Note[] = [];
+    let leftWeight = 0;
+    let rightWeight = 0;
+
+    for (const note of visibleNotes) {
+      const w = estimateCardWeight(note);
+      if (leftWeight <= rightWeight) {
+        left.push(note);
+        leftWeight += w;
+      } else {
+        right.push(note);
+        rightWeight += w;
+      }
+    }
+    return [left, right];
+  }, [visibleNotes]);
+
+  const activeReaderNote = useMemo(
+    () => (readerState ? notes.find((n) => n.id === readerState.noteId) ?? null : null),
+    [notes, readerState]
+  );
+
+  const viewTitleMap: Record<NavView, string> = {
+    all: '手账流',
+    favorites: '珍藏夹',
+    archived: '归档箱',
+    attachments: '图片与附件库',
+  };
 
   if (authState === 'checking') {
     return (
       <div className="auth-screen">
         <div className="mono" style={{ color: 'var(--ink-muted)', fontSize: 13 }}>
-          正在打开书房…
+          正在推开手账书房…
         </div>
       </div>
     );
@@ -319,30 +391,48 @@ export const MainApp: React.FC = () => {
     );
   }
 
+  const renderCard = (note: Note) => (
+    <JournalCard
+      key={note.id}
+      note={note}
+      settings={settings}
+      mergeMode={mergeMode}
+      mergeSelected={mergeIds.includes(note.id)}
+      onToggleMergeSelect={handleToggleMergeSelect}
+      onOpenReader={(n, edit = false) => setReaderState({ noteId: n.id, edit })}
+      onTagClick={(tag) => {
+        setActiveView('all');
+        setActiveTag(tag);
+      }}
+      onImageClick={(src, all) =>
+        setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+      }
+      onNoteUpdated={handleNoteUpdated}
+      onNoteDeleted={handleNoteDeleted}
+      onOpenShare={(n) => setShareTarget(n)}
+      onNotify={notify}
+    />
+  );
+
   return (
-    <div className="studio-shell">
+    <div className="journal-shell">
       <Sidebar
-        desktopCollapsed={desktopNavCollapsed}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
         activeView={activeView}
         onSelectView={(v) => {
           setActiveView(v);
-          setCreatingNew(false);
-          setEditing(false);
           setMergeMode(false);
           setMergeIds([]);
-          setMobilePane('list');
         }}
         activeTag={activeTag}
-        onSelectTag={(tag) => {
-          setActiveTag(tag);
-          setCreatingNew(false);
-          setEditing(false);
-        }}
+        onSelectTag={(tag) => setActiveTag(tag)}
         stats={stats}
         tags={tags}
         settings={settings}
+        walkNote={walkNote}
+        onRefreshWalk={() => pickRandomWalk(walkNote?.id)}
+        onOpenWalkNote={(n) => setReaderState({ noteId: n.id, edit: false })}
         resolvedTheme={resolvedTheme}
         fontStyle={fontStyle}
         onToggleTheme={handleToggleTheme}
@@ -351,140 +441,247 @@ export const MainApp: React.FC = () => {
         onLogout={() => void handleLogout()}
       />
 
-      {activeView === 'attachments' ? (
-        <main className="studio-canvas-pane" aria-label="图片与附件库">
-          <header className="canvas-topbar">
-            <div className="canvas-topbar-left">
+      <main className="journal-stage" aria-label="主手账舞台">
+        <header className="stage-topbar">
+          <div className="stage-title-group">
+            <button
+              type="button"
+              className="icon-btn mobile-only"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="打开侧栏"
+            >
+              <Menu size={18} />
+            </button>
+            <h1 className="stage-title">{viewTitleMap[activeView]}</h1>
+            {activeView !== 'attachments' && (
+              <span className="stage-count-badge">{visibleNotes.length} 篇</span>
+            )}
+          </div>
+
+          <div className="stage-controls">
+            {activeView !== 'attachments' && (
+              <>
+                <div className="stage-search">
+                  <Search size={14.5} style={{ color: 'var(--ink-muted)', flexShrink: 0 }} />
+                  <input
+                    type="text"
+                    className="stage-search-input"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="检索手账或文件名…"
+                  />
+                  {searchInput ? (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      style={{ width: 22, height: 22 }}
+                      onClick={() => {
+                        setSearchInput('');
+                        setSearchQuery(null);
+                      }}
+                      aria-label="清除搜索"
+                    >
+                      <X size={13} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="kbd"
+                      onClick={() => setCmdOpen(true)}
+                      title="打开全局命令面板 (⌘K)"
+                    >
+                      ⌘K
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className={`btn ${mergeMode ? 'btn-primary' : ''}`}
+                  style={{ height: 36 }}
+                  onClick={() => {
+                    setMergeMode((v) => !v);
+                    setMergeIds([]);
+                  }}
+                >
+                  <Layers size={14.5} />
+                  <span>{mergeMode ? '退出合并' : '合并'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="icon-btn"
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 999,
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border-warm)',
+                  }}
+                  title="刷新列表"
+                  aria-label="刷新列表"
+                  onClick={() => {
+                    void loadNotes(1, false);
+                    void refreshSidebarStats();
+                  }}
+                >
+                  <RefreshCw size={14.5} />
+                </button>
+              </>
+            )}
+
+            {activeView === 'attachments' && (
               <button
                 type="button"
-                className="icon-btn mobile-only"
-                onClick={() => setMobileNavOpen(true)}
-                aria-label="打开目录"
-              >
-                <Menu size={17} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setDesktopNavCollapsed((v) => !v)}
-                title={desktopNavCollapsed ? '展开书房目录' : '收起目录'}
-              >
-                <PanelLeft size={16} />
-              </button>
-              <span className="serif" style={{ fontWeight: 600, fontSize: 15.5 }}>
-                图片与附件
-              </span>
-            </div>
-            <div className="canvas-topbar-right">
-              <button
-                type="button"
-                className="icon-btn"
-                title="全局搜索 (⌘K)"
+                className="btn"
+                style={{ height: 36 }}
                 onClick={() => setCmdOpen(true)}
               >
-                <Search size={15} />
+                <Search size={14} />
+                <span>全局搜索</span>
+                <kbd className="kbd">⌘K</kbd>
               </button>
-            </div>
-          </header>
+            )}
+          </div>
+        </header>
 
-          <div className="canvas-scroll">
-            <div className="attachments-full-pane">
-              <AttachmentsView
-                onImageClick={(src, all) =>
-                  setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
-                }
+        {activeView === 'attachments' ? (
+          <div className="attachments-card-pane">
+            <AttachmentsView
+              onImageClick={(src, all) =>
+                setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+              }
+              onNotify={notify}
+            />
+          </div>
+        ) : (
+          <>
+            {(activeTag || searchQuery) && (
+              <div className="stage-filter-bar">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  {activeTag && (
+                    <span className="filter-tag-badge">
+                      <Hash size={13} />
+                      <span>{activeTag}</span>
+                    </span>
+                  )}
+                  {searchQuery && <span>正在检索「{searchQuery}」</span>}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ height: 26, padding: '0 8px', fontSize: 12.5 }}
+                  onClick={() => {
+                    setActiveTag(null);
+                    setSearchInput('');
+                    setSearchQuery(null);
+                  }}
+                >
+                  清除筛选
+                </button>
+              </div>
+            )}
+
+            {activeView === 'all' && !activeTag && !searchQuery && (
+              <JournalComposer
+                tags={tags}
+                settings={settings}
+                focusTrigger={composerFocusTick}
+                onNoteCreated={handleNoteCreated}
                 onNotify={notify}
               />
-            </div>
-          </div>
-        </main>
-      ) : (
-        <>
-          <NoteListPane
-            notes={visibleNotes}
-            loading={loadingNotes}
-            hasMore={hasMore}
-            selectedNoteId={activeNote?.id ?? null}
-            creatingNew={creatingNew}
-            searchInput={searchInput}
-            onChangeSearchInput={setSearchInput}
-            activeTag={activeTag}
-            onClearTag={() => setActiveTag(null)}
-            mergeMode={mergeMode}
-            mergeIds={mergeIds}
-            onToggleMergeMode={() => {
-              setMergeMode((v) => !v);
-              setMergeIds([]);
-            }}
-            onToggleMergeSelect={handleToggleMergeSelect}
-            onExecuteMerge={() => void handleMergeSelected()}
-            onSelectNote={(n) => {
-              setSelectedNoteId(n.id);
-              setCreatingNew(false);
-              setEditing(false);
-              setMobilePane('canvas');
-            }}
-            onStartNew={() => {
-              setCreatingNew(true);
-              setEditing(false);
-              setMobilePane('canvas');
-            }}
-            onLoadMore={() => void loadNotes(page + 1, true)}
-            onRefresh={() => {
-              void loadNotes(1, false);
-              void refreshSidebarStats();
-            }}
-            onOpenMobileNav={() => setMobileNavOpen(true)}
-            mobileHidden={mobilePane === 'canvas'}
-          />
+            )}
 
-          <NoteCanvasPane
-            note={activeNote}
-            creatingNew={creatingNew}
-            editing={editing}
-            onSetEditing={setEditing}
-            onCancelCreate={() => {
-              setCreatingNew(false);
-              if (!activeNote) setMobilePane('list');
-            }}
-            onStartNew={() => {
-              setCreatingNew(true);
-              setEditing(false);
-              setMobilePane('canvas');
-            }}
-            desktopCollapsed={desktopNavCollapsed}
-            onToggleDesktopNav={() => setDesktopNavCollapsed((v) => !v)}
-            onMobileBack={() => {
-              setCreatingNew(false);
-              setEditing(false);
-              setMobilePane('list');
-            }}
-            mobileHidden={mobilePane === 'list'}
-            tags={tags}
-            settings={settings}
-            mergeMode={mergeMode}
-            onToggleMergeMode={() => {
-              setMergeMode((v) => !v);
+            {loadingNotes && notes.length === 0 ? (
+              <div className="empty-state">
+                <p>正在铺展手账页…</p>
+              </div>
+            ) : visibleNotes.length === 0 ? (
+              <div className="empty-state">
+                <p>
+                  {searchInput || activeTag
+                    ? '没有找到符合条件的手账记录'
+                    : activeView === 'favorites'
+                    ? '暂无珍藏手账，点卡片右上角「···」或星标即可收入'
+                    : activeView === 'archived'
+                    ? '归档箱空空如也'
+                    : '写下第一条此刻的灵感吧'}
+                </p>
+              </div>
+            ) : wideGrid ? (
+              <div className="journal-grid">
+                <div className="journal-col">{leftCol.map(renderCard)}</div>
+                <div className="journal-col">{rightCol.map(renderCard)}</div>
+              </div>
+            ) : (
+              <div className="journal-grid">
+                <div className="journal-col">{visibleNotes.map(renderCard)}</div>
+              </div>
+            )}
+
+            {hasMore && (
+              <div className="journal-load-more">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={loadingNotes}
+                  onClick={() => void loadNotes(page + 1, true)}
+                >
+                  {loadingNotes ? '加载中…' : '翻阅更早的手账'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {mergeMode && (
+        <div className="merge-floating-bar" role="region" aria-label="多选合并操作栏">
+          <span style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
+            已选 <strong className="mono">{mergeIds.length}</strong> / 2 篇（先选为主卡，后选并入末尾）
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ height: 32 }}
+            disabled={mergeIds.length !== 2}
+            onClick={() => void handleMergeSelected()}
+          >
+            <Check size={14} />
+            <span>确认合并</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ height: 32 }}
+            onClick={() => {
+              setMergeMode(false);
               setMergeIds([]);
             }}
-            onOpenCommandPalette={() => setCmdOpen(true)}
-            onTagClick={(tag) => {
-              setActiveView('all');
-              setActiveTag(tag);
-              setCreatingNew(false);
-              setEditing(false);
-            }}
-            onImageClick={(src, all) =>
-              setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
-            }
-            onNoteCreated={handleNoteCreated}
-            onNoteUpdated={handleNoteUpdated}
-            onNoteDeleted={handleNoteDeleted}
-            onOpenShare={(n) => setShareTarget(n)}
-            onNotify={notify}
-          />
-        </>
+          >
+            取消
+          </button>
+        </div>
       )}
+
+      <ReaderSheetModal
+        note={activeReaderNote}
+        initialEdit={Boolean(readerState?.edit)}
+        tags={tags}
+        settings={settings}
+        onClose={() => setReaderState(null)}
+        onTagClick={(tag) => {
+          setActiveView('all');
+          setActiveTag(tag);
+        }}
+        onImageClick={(src, all) =>
+          setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+        }
+        onNoteUpdated={handleNoteUpdated}
+        onNoteDeleted={handleNoteDeleted}
+        onOpenShare={(n) => setShareTarget(n)}
+        onNotify={notify}
+      />
 
       <CommandPalette
         open={cmdOpen}
@@ -494,23 +691,20 @@ export const MainApp: React.FC = () => {
         onToggleTheme={handleToggleTheme}
         onFocusComposer={() => {
           setActiveView('all');
-          setCreatingNew(true);
-          setEditing(false);
-          setMobilePane('canvas');
+          setActiveTag(null);
+          setSearchInput('');
+          setSearchQuery(null);
+          setComposerFocusTick((n) => n + 1);
         }}
         onApplySearchQuery={(q) => {
           setActiveView('all');
           setSearchInput(q);
           setSearchQuery(q);
-          setMobilePane('list');
         }}
         onSelectNote={(note) => {
           setActiveView(note.is_archived ? 'archived' : 'all');
           setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [note, ...prev]));
-          setSelectedNoteId(note.id);
-          setCreatingNew(false);
-          setEditing(false);
-          setMobilePane('canvas');
+          setReaderState({ noteId: note.id, edit: false });
         }}
       />
 
