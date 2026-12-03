@@ -4,6 +4,8 @@ import {
   ArchiveRestore,
   ArrowRight,
   ArrowUpRight,
+  Bookmark,
+  BookOpen,
   Check,
   Copy,
   Download,
@@ -14,13 +16,16 @@ import {
   FileCode2,
   FileText,
   Film,
+  KeyRound,
   Link2,
   Maximize2,
   MoreHorizontal,
   Paperclip,
   Pencil,
   Pin,
+  Quote,
   Share2,
+  Sparkles,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -44,6 +49,23 @@ interface JournalCardProps {
   onNoteDeleted: (id: number) => void;
   onOpenShare: (note: Note) => void;
   onNotify: (msg: string, kind?: 'info' | 'error') => void;
+}
+
+function renderKindIcon(kind: ReturnType<typeof classifyNote>['kind']) {
+  switch (kind) {
+    case 'bookmark':
+      return <Bookmark size={11} />;
+    case 'vault':
+      return <KeyRound size={11} />;
+    case 'file':
+      return <FileArchive size={11} />;
+    case 'article':
+      return <BookOpen size={11} />;
+    case 'quote':
+      return <Quote size={11} />;
+    default:
+      return <Sparkles size={11} />;
+  }
 }
 
 function renderFileCategoryIcon(category: FileCategory) {
@@ -265,8 +287,8 @@ export const JournalCard: React.FC<JournalCardProps> = ({
     >
       <header className="journal-card-head">
         <div className="journal-card-badges">
-          <span className="kind-label-chip">
-            <span className={`kind-dot ${classified.kind}`} aria-hidden="true" />
+          <span className={`kind-badge ${classified.kind}`}>
+            {renderKindIcon(classified.kind)}
             <span>{KIND_LABELS[classified.kind]}</span>
           </span>
           <span className="journal-date-text tabular">{formatCardTime(note.updated_at)}</span>

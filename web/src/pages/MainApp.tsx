@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Columns2,
-  Columns3,
+  Compass,
   Hash,
   Layers,
-  Menu,
+  LayoutGrid,
+  List,
   RefreshCw,
-  Search,
-  X,
 } from 'lucide-react';
 import type { Note, Stats, TagInfo, UserSettings } from '../types/memo';
 import { api, UnauthorizedError } from '../lib/api';
@@ -18,16 +16,19 @@ import {
   cycleFontStyle,
   getAtmosphere,
   getFontStyle,
-  getLastDarkAtmosphere,
+  getLastLightAtmosphere,
   type AtmosphereId,
   type FontStyle,
   type ResolvedTheme,
 } from '../lib/theme';
+import { extractPreviewSnippet } from '../lib/markdown';
 import { classifyNote, KIND_LABELS, type NoteCardKind } from '../lib/noteClassifier';
+import { formatCardTime } from '../lib/time';
 import { LoginView } from '../components/LoginView';
-import { Sidebar, type NavView } from '../components/Sidebar';
+import { TopNavbar, type NavView } from '../components/TopNavbar';
 import { JournalComposer } from '../components/JournalComposer';
 import { JournalCard } from '../components/JournalCard';
+import { JournalListRow } from '../components/JournalListRow';
 import { ReaderSheetModal } from '../components/ReaderSheetModal';
 import { CommandPalette } from '../components/CommandPalette';
 import { AttachmentsView } from '../components/AttachmentsView';
@@ -37,14 +38,14 @@ import { SettingsModal } from '../components/SettingsModal';
 import { ToastStack, type ToastItem } from '../components/Toast';
 
 const KIND_ORDER: NoteCardKind[] = ['bookmark', 'vault', 'file', 'article', 'quote', 'note'];
-const COLS_STORAGE_KEY = 'memos-bento-cols';
+const VIEW_MODE_KEY = 'memos-view-mode-v8';
 
 function estimateCardWeight(note: Note): number {
   const c = classifyNote(note);
   if (c.kind === 'vault') return 145 + c.fields.length * 40;
-  if (c.kind === 'bookmark') return 158 + (c.description ? 32 : 0) + c.fields.length * 36;
-  if (c.kind === 'file') return 135 + c.files.length * 60;
-  if (c.kind === 'article') return 245;
+  if (c.kind === 'bookmark') return 160 + (c.description ? 32 : 0) + c.fields.length * 36;
+  if (c.kind === 'file') return 138 + c.files.length * 60;
+  if (c.kind === 'article') return 250;
   if (c.kind === 'quote') return 140;
   const lineBreaks = (note.content.match(/\n/g) || []).length;
   const bodyLen = Math.min(note.content.length, 520);
@@ -65,6 +66,13 @@ export const MainApp: React.FC = () => {
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
 
+  const [viewMode, setViewMode] = useState<'gallery' | 'list'>(() =>
+    localStorage.getItem(VIEW_MODE_KEY) === 'list' ? 'list' : 'gallery'
+  );
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1920
+  );
+
   const [readerState, setReaderState] = useState<{ noteId: number; edit: boolean } | null>(null);
   const [composerFocusTick, setComposerFocusTick] = useState(0);
   const [walkNoteId, setWalkNoteId] = useState<number | null>(null);
@@ -74,15 +82,8 @@ export const MainApp: React.FC = () => {
   const [settings, setSettings] = useState<UserSettings | null>(null);
 
   const [atmosphere, setAtmosphere] = useState<AtmosphereId>(() => getAtmosphere());
-  const resolvedTheme: ResolvedTheme = atmosphere === 'daylight' ? 'light' : 'dark';
+  const resolvedTheme: ResolvedTheme = atmosphere === 'midnight' ? 'dark' : 'light';
   const [fontStyle, setFontStyle] = useState<FontStyle>(() => getFontStyle());
-
-  const [gridCols, setGridCols] = useState<2 | 3>(() =>
-    localStorage.getItem(COLS_STORAGE_KEY) === '3' ? 3 : 2
-  );
-  const [viewportWidth, setViewportWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1920
-  );
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -116,16 +117,13 @@ export const MainApp: React.FC = () => {
 
   const handleToggleTheme = useCallback(() => {
     const next: AtmosphereId =
-      atmosphere === 'daylight' ? getLastDarkAtmosphere() : 'daylight';
+      atmosphere === 'midnight' ? getLastLightAtmosphere() : 'midnight';
     handleSelectAtmosphere(next);
   }, [atmosphere, handleSelectAtmosphere]);
 
-  const handleToggleGridCols = useCallback(() => {
-    setGridCols((prev) => {
-      const next: 2 | 3 = prev === 2 ? 3 : 2;
-      localStorage.setItem(COLS_STORAGE_KEY, String(next));
-      return next;
-    });
+  const handleChangeViewMode = useCallback((mode: 'gallery' | 'list') => {
+    localStorage.setItem(VIEW_MODE_KEY, mode);
+    setViewMode(mode);
   }, []);
 
   const handleChangeFontStyle = useCallback((next: FontStyle) => {
@@ -211,7 +209,7 @@ export const MainApp: React.FC = () => {
           setAuthState('unauthed');
           return;
         }
-        notify(err instanceof Error ? err.message : '加载工作台失败', 'error');
+        notify(err instanceof Error ? err.message : '加载画廊失败', 'error');
       } finally {
         setLoadingNotes(false);
       }
@@ -361,7 +359,7 @@ export const MainApp: React.FC = () => {
   }, [searchedNotes, activeKind]);
 
   const effectiveCols: 1 | 2 | 3 =
-    viewportWidth < 1120 ? 1 : viewportWidth >= 1440 && gridCols === 3 ? 3 : 2;
+    viewportWidth < 860 ? 1 : viewportWidth < 1280 ? 2 : 3;
 
   const balancedColumns = useMemo(() => {
     const cols: Note[][] = Array.from({ length: effectiveCols }, () => []);
@@ -383,19 +381,12 @@ export const MainApp: React.FC = () => {
     [notes, readerState]
   );
 
-  const viewTitleMap: Record<NavView, string> = {
-    all: 'Bento 工作台',
-    favorites: '珍藏',
-    archived: '归档箱',
-    attachments: '图片与附件库',
-  };
-
   if (authState === 'checking') {
     return (
       <div className="auth-screen">
         <div className="ambient-backdrop" aria-hidden="true" />
-        <div style={{ position: 'relative', zIndex: 1, color: 'var(--ink-muted)', fontSize: 13 }}>
-          正在启动工作台…
+        <div style={{ position: 'relative', zIndex: 1, color: 'var(--ink-muted)', fontSize: 13.5 }}>
+          正在开启书房大画廊…
         </div>
       </div>
     );
@@ -437,372 +428,388 @@ export const MainApp: React.FC = () => {
     />
   );
 
+  const showTags = settings?.showTags !== false;
+
   return (
     <>
       <div className="ambient-backdrop" aria-hidden="true" />
-      <div className="bento-shell">
-        <Sidebar
-          mobileOpen={mobileNavOpen}
-          onCloseMobile={() => setMobileNavOpen(false)}
-          activeView={activeView}
-          onSelectView={(v) => {
-            setActiveView(v);
-            setActiveKind('all');
-            setMergeMode(false);
-            setMergeIds([]);
-          }}
-          activeTag={activeTag}
-          onSelectTag={(tag) => setActiveTag(tag)}
-          activeKind={activeKind}
-          onSelectKind={setActiveKind}
-          kindCounts={kindCounts}
-          stats={stats}
-          tags={tags}
-          settings={settings}
-          walkNote={walkNote}
-          onRefreshWalk={() => pickRandomWalk(walkNote?.id)}
-          onOpenWalkNote={(n) => setReaderState({ noteId: n.id, edit: false })}
-          onOpenCommandPalette={() => setCmdOpen(true)}
-          atmosphere={atmosphere}
-          onSelectAtmosphere={handleSelectAtmosphere}
-          resolvedTheme={resolvedTheme}
-          fontStyle={fontStyle}
-          onToggleTheme={handleToggleTheme}
-          onCycleFontStyle={handleCycleFontStyle}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onLogout={() => void handleLogout()}
-        />
 
-        <main className="bento-main" aria-label="Bento 主工作区">
-          <div className="bento-stage">
-            <header className="stage-topbar">
-              <div className="stage-title-group">
+      <TopNavbar
+        mobileOpen={mobileNavOpen}
+        onOpenMobile={() => setMobileNavOpen(true)}
+        onCloseMobile={() => setMobileNavOpen(false)}
+        activeView={activeView}
+        onSelectView={(v) => {
+          setActiveView(v);
+          setActiveKind('all');
+          setMergeMode(false);
+          setMergeIds([]);
+        }}
+        onClearFilters={() => {
+          setActiveTag(null);
+          setActiveKind('all');
+        }}
+        stats={stats}
+        settings={settings}
+        searchInput={searchInput}
+        onChangeSearchInput={setSearchInput}
+        onClearSearch={() => {
+          setSearchInput('');
+          setSearchQuery(null);
+        }}
+        onOpenCommandPalette={() => setCmdOpen(true)}
+        atmosphere={atmosphere}
+        onSelectAtmosphere={handleSelectAtmosphere}
+        resolvedTheme={resolvedTheme}
+        fontStyle={fontStyle}
+        onToggleTheme={handleToggleTheme}
+        onCycleFontStyle={handleCycleFontStyle}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onLogout={() => void handleLogout()}
+      />
+
+      <main className="gallery-main" aria-label="书房大画廊">
+        {activeView === 'attachments' ? (
+          <div className="attachments-card-pane">
+            <AttachmentsView
+              onImageClick={(src, all) =>
+                setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+              }
+              onNotify={notify}
+            />
+          </div>
+        ) : (
+          <>
+            {(activeTag || searchQuery) && (
+              <div className="stage-filter-bar">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  {activeTag && (
+                    <span className="filter-tag-badge">
+                      <Hash size={13} />
+                      <span>{activeTag}</span>
+                    </span>
+                  )}
+                  {searchQuery && <span>正在检索「{searchQuery}」</span>}
+                </div>
                 <button
                   type="button"
-                  className="icon-btn mobile-only"
-                  onClick={() => setMobileNavOpen(true)}
-                  aria-label="打开侧栏"
+                  className="btn btn-ghost"
+                  style={{ height: 26, padding: '0 8px', fontSize: 12.5 }}
+                  onClick={() => {
+                    setActiveTag(null);
+                    setSearchInput('');
+                    setSearchQuery(null);
+                  }}
                 >
-                  <Menu size={18} />
+                  清除筛选
                 </button>
-                <h1 className="stage-title">{viewTitleMap[activeView]}</h1>
-                {activeView !== 'attachments' && (
-                  <span className="stage-count-text tabular">{visibleNotes.length} 条</span>
-                )}
               </div>
+            )}
 
-              <div className="stage-controls">
-                {activeView !== 'attachments' && (
-                  <>
-                    <div className="stage-search">
-                      <Search size={14} style={{ color: 'var(--ink-muted)', flexShrink: 0 }} />
-                      <input
-                        type="text"
-                        className="stage-search-input"
-                        value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder="检索记录、IP、域名或文件…"
-                      />
-                      {searchInput ? (
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          style={{ width: 20, height: 20 }}
-                          onClick={() => {
-                            setSearchInput('');
-                            setSearchQuery(null);
-                          }}
-                          aria-label="清除搜索"
-                        >
-                          <X size={12.5} />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="kbd"
-                          onClick={() => setCmdOpen(true)}
-                          title="打开全局命令面板 (⌘K)"
-                        >
-                          ⌘K
-                        </button>
-                      )}
-                    </div>
-
-                    {viewportWidth >= 1440 && (
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={handleToggleGridCols}
-                        title={`当前 ${gridCols} 列视图（点击切换）`}
-                      >
-                        {gridCols === 3 ? <Columns3 size={14} /> : <Columns2 size={14} />}
-                        <span>{gridCols} 列</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className={`btn ${mergeMode ? 'btn-primary' : ''}`}
-                      onClick={() => {
-                        setMergeMode((v) => !v);
-                        setMergeIds([]);
-                      }}
-                    >
-                      <Layers size={14} />
-                      <span>{mergeMode ? '退出合并' : '合并'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn"
-                      style={{ width: 32, padding: 0 }}
-                      title="刷新列表"
-                      aria-label="刷新列表"
-                      onClick={() => {
-                        void loadNotes(1, false);
-                        void refreshSidebarStats();
-                      }}
-                    >
-                      <RefreshCw size={14} />
-                    </button>
-                  </>
-                )}
-
-                {activeView === 'attachments' && (
-                  <button type="button" className="btn" onClick={() => setCmdOpen(true)}>
-                    <Search size={14} />
-                    <span>全局搜索</span>
-                    <kbd className="kbd">⌘K</kbd>
-                  </button>
-                )}
-              </div>
-            </header>
-
-            {activeView === 'attachments' ? (
-              <div className="attachments-card-pane">
-                <AttachmentsView
-                  onImageClick={(src, all) =>
-                    setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
-                  }
+            {activeView === 'all' && !activeTag && !searchQuery && (
+              <div className="hero-ribbon">
+                <JournalComposer
+                  tags={tags}
+                  settings={settings}
+                  focusTrigger={composerFocusTick}
+                  onNoteCreated={handleNoteCreated}
                   onNotify={notify}
                 />
-              </div>
-            ) : (
-              <>
-                {(activeTag || searchQuery) && (
-                  <div className="stage-filter-bar">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                      {activeTag && (
-                        <span className="filter-tag-badge">
-                          <Hash size={13} />
-                          <span>{activeTag}</span>
-                        </span>
-                      )}
-                      {searchQuery && <span>正在检索「{searchQuery}」</span>}
+
+                {walkNote && (
+                  <section className="walk-ribbon-card" aria-label="随机漫步">
+                    <div className="walk-ribbon-head">
+                      <span className="walk-badge">
+                        <Compass size={12} />
+                        <span>随机漫步 · 旧日重逢</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        style={{ height: 26, padding: '0 9px', fontSize: 12 }}
+                        onClick={() => pickRandomWalk(walkNote.id)}
+                      >
+                        <RefreshCw size={12} />
+                        <span>换一篇</span>
+                      </button>
                     </div>
+
                     <button
                       type="button"
-                      className="btn btn-ghost"
-                      style={{ height: 24, padding: '0 8px', fontSize: 12 }}
-                      onClick={() => {
-                        setActiveTag(null);
-                        setSearchInput('');
-                        setSearchQuery(null);
-                      }}
+                      className="walk-snippet-btn"
+                      onClick={() => setReaderState({ noteId: walkNote.id, edit: false })}
+                      title="点击大窗重温此篇"
                     >
-                      清除筛选
+                      <div className="walk-snippet">
+                        {extractPreviewSnippet(walkNote.content, 108) || '[图片或附件记录]'}
+                      </div>
                     </button>
-                  </div>
-                )}
 
-                {activeView === 'all' && !activeTag && !searchQuery && (
-                  <JournalComposer
-                    tags={tags}
-                    settings={settings}
-                    focusTrigger={composerFocusTick}
-                    onNoteCreated={handleNoteCreated}
-                    onNotify={notify}
-                  />
+                    <div className="walk-ribbon-foot tabular">
+                      <span>{formatCardTime(walkNote.created_at)}</span>
+                      <span>
+                        {stats ? `共 ${stats.memos} 条收藏 · ${tags.length} 个标签` : '个人知识收藏库'}
+                      </span>
+                    </div>
+                  </section>
                 )}
+              </div>
+            )}
 
+            <div className="gallery-toolbar">
+              <div className="toolbar-left">
                 {searchedNotes.length > 0 && (
-                  <div className="kind-filter-strip" role="tablist" aria-label="按卡片形态筛选">
+                  <>
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={activeKind === 'all'}
                       className={`kind-chip ${activeKind === 'all' ? 'active' : ''}`}
                       onClick={() => setActiveKind('all')}
                     >
                       <span>全部</span>
-                      <span className="kind-chip-num">{searchedNotes.length}</span>
+                      <span className="kind-chip-num tabular">{searchedNotes.length}</span>
                     </button>
                     {KIND_ORDER.filter((k) => (kindCounts[k] || 0) > 0).map((k) => (
                       <button
                         key={k}
                         type="button"
-                        role="tab"
-                        aria-selected={activeKind === k}
                         className={`kind-chip ${activeKind === k ? 'active' : ''}`}
                         onClick={() => setActiveKind((cur) => (cur === k ? 'all' : k))}
                       >
                         <span className={`kind-dot ${k}`} aria-hidden="true" />
                         <span>{KIND_LABELS[k]}</span>
-                        <span className="kind-chip-num">{kindCounts[k]}</span>
+                        <span className="kind-chip-num tabular">{kindCounts[k]}</span>
                       </button>
                     ))}
-                  </div>
+                  </>
                 )}
 
-                {loadingNotes && notes.length === 0 ? (
-                  <div className="empty-state">
-                    <p>正在加载 Bento 工作台…</p>
-                  </div>
-                ) : visibleNotes.length === 0 ? (
-                  <div className="empty-state">
-                    <p>
-                      {searchInput || activeTag || activeKind !== 'all'
-                        ? '没有找到符合条件的记录'
-                        : activeView === 'favorites'
-                        ? '暂无珍藏卡片，点右上角「···」即可收入'
-                        : activeView === 'archived'
-                        ? '归档箱空空如也'
-                        : '记下第一条闪念、命令或书签'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className={`journal-grid ${effectiveCols === 3 ? 'cols-3' : ''}`}>
-                    {balancedColumns.map((colNotes, colIdx) => (
-                      <div key={colIdx} className="journal-col">
-                        {colNotes.map(renderCard)}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {hasMore && (
-                  <div className="journal-load-more">
+                {showTags &&
+                  tags.slice(0, 10).map((tag) => (
                     <button
+                      key={tag.name}
                       type="button"
-                      className="btn"
-                      disabled={loadingNotes}
-                      onClick={() => void loadNotes(page + 1, true)}
+                      className={`tag-pill-btn ${activeTag === tag.name ? 'active' : ''}`}
+                      onClick={() => setActiveTag(activeTag === tag.name ? null : tag.name)}
                     >
-                      {loadingNotes ? '加载中…' : '加载更早记录'}
+                      <Hash size={11} />
+                      <span>{tag.name}</span>
                     </button>
+                  ))}
+              </div>
+
+              <div className="toolbar-right">
+                <div className="view-mode-switch" role="tablist" aria-label="视图切换">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === 'gallery'}
+                    className={`view-mode-btn ${viewMode === 'gallery' ? 'active' : ''}`}
+                    onClick={() => handleChangeViewMode('gallery')}
+                  >
+                    <LayoutGrid size={13} />
+                    <span>画廊</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === 'list'}
+                    className={`view-mode-btn ${viewMode === 'list' ? 'active' : ''}`}
+                    onClick={() => handleChangeViewMode('list')}
+                  >
+                    <List size={13} />
+                    <span>清单</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className={`btn ${mergeMode ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setMergeMode((v) => !v);
+                    setMergeIds([]);
+                  }}
+                >
+                  <Layers size={14} />
+                  <span>{mergeMode ? '退出合并' : '合并'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ width: 33, padding: 0 }}
+                  title="刷新"
+                  aria-label="刷新"
+                  onClick={() => {
+                    void loadNotes(1, false);
+                    void refreshSidebarStats();
+                  }}
+                >
+                  <RefreshCw size={14} />
+                </button>
+              </div>
+            </div>
+
+            {loadingNotes && notes.length === 0 ? (
+              <div className="empty-state">
+                <p>正在铺展大画廊…</p>
+              </div>
+            ) : visibleNotes.length === 0 ? (
+              <div className="empty-state">
+                <p>
+                  {searchInput || activeTag || activeKind !== 'all'
+                    ? '没有找到符合条件的记录'
+                    : activeView === 'favorites'
+                    ? '暂无珍藏卡片'
+                    : activeView === 'archived'
+                    ? '归档箱空空如也'
+                    : '写下第一条此刻的灵感吧'}
+                </p>
+              </div>
+            ) : viewMode === 'list' ? (
+              <div className="list-surface" role="list">
+                {visibleNotes.map((note) => (
+                  <JournalListRow
+                    key={note.id}
+                    note={note}
+                    mergeMode={mergeMode}
+                    mergeSelected={mergeIds.includes(note.id)}
+                    onToggleMergeSelect={handleToggleMergeSelect}
+                    onOpenReader={(n, edit = false) => setReaderState({ noteId: n.id, edit })}
+                    onNotify={notify}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className={`gallery-grid cols-${effectiveCols}`}>
+                {balancedColumns.map((colNotes, colIdx) => (
+                  <div key={colIdx} className="journal-col">
+                    {colNotes.map(renderCard)}
                   </div>
-                )}
-              </>
+                ))}
+              </div>
             )}
-          </div>
-        </main>
 
-        {mergeMode && (
-          <div className="merge-floating-bar" role="region" aria-label="多选合并操作栏">
-            <span className="tabular" style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
-              已选 <strong>{mergeIds.length}</strong> / 2 篇（先选为主卡，后选并入末尾）
-            </span>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ height: 30 }}
-              disabled={mergeIds.length !== 2}
-              onClick={() => void handleMergeSelected()}
-            >
-              <Check size={14} />
-              <span>确认合并</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ height: 30 }}
-              onClick={() => {
-                setMergeMode(false);
-                setMergeIds([]);
-              }}
-            >
-              取消
-            </button>
-          </div>
+            {hasMore && (
+              <div className="journal-load-more">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={loadingNotes}
+                  onClick={() => void loadNotes(page + 1, true)}
+                >
+                  {loadingNotes ? '加载中…' : '翻阅更早的记录'}
+                </button>
+              </div>
+            )}
+          </>
         )}
+      </main>
 
-        <ReaderSheetModal
-          note={activeReaderNote}
-          initialEdit={Boolean(readerState?.edit)}
-          tags={tags}
-          settings={settings}
-          onClose={() => setReaderState(null)}
-          onTagClick={(tag) => {
-            setActiveView('all');
-            setActiveTag(tag);
-          }}
-          onImageClick={(src, all) =>
-            setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
-          }
-          onNoteUpdated={handleNoteUpdated}
-          onNoteDeleted={handleNoteDeleted}
-          onOpenShare={(n) => setShareTarget(n)}
-          onNotify={notify}
+      {mergeMode && (
+        <div className="merge-floating-bar" role="region" aria-label="多选合并操作栏">
+          <span className="tabular" style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
+            已选 <strong>{mergeIds.length}</strong> / 2 篇（先选为主卡，后选并入末尾）
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ height: 32 }}
+            disabled={mergeIds.length !== 2}
+            onClick={() => void handleMergeSelected()}
+          >
+            <Check size={14} />
+            <span>确认合并</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ height: 32 }}
+            onClick={() => {
+              setMergeMode(false);
+              setMergeIds([]);
+            }}
+          >
+            取消
+          </button>
+        </div>
+      )}
+
+      <ReaderSheetModal
+        note={activeReaderNote}
+        initialEdit={Boolean(readerState?.edit)}
+        tags={tags}
+        settings={settings}
+        onClose={() => setReaderState(null)}
+        onTagClick={(tag) => {
+          setActiveView('all');
+          setActiveTag(tag);
+        }}
+        onImageClick={(src, all) =>
+          setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
+        }
+        onNoteUpdated={handleNoteUpdated}
+        onNoteDeleted={handleNoteDeleted}
+        onOpenShare={(n) => setShareTarget(n)}
+        onNotify={notify}
+      />
+
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        localNotes={notes}
+        resolvedTheme={resolvedTheme}
+        onToggleTheme={handleToggleTheme}
+        onFocusComposer={() => {
+          setActiveView('all');
+          setActiveTag(null);
+          setActiveKind('all');
+          setSearchInput('');
+          setSearchQuery(null);
+          setComposerFocusTick((n) => n + 1);
+        }}
+        onApplySearchQuery={(q) => {
+          setActiveView('all');
+          setSearchInput(q);
+          setSearchQuery(q);
+        }}
+        onSelectNote={(note) => {
+          setActiveView(note.is_archived ? 'archived' : 'all');
+          setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [note, ...prev]));
+          setReaderState({ noteId: note.id, edit: false });
+        }}
+      />
+
+      <ShareModal
+        note={shareTarget}
+        onClose={() => setShareTarget(null)}
+        onNotify={notify}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        settings={settings}
+        atmosphere={atmosphere}
+        fontStyle={fontStyle}
+        onChangeAtmosphere={handleSelectAtmosphere}
+        onChangeFontStyle={handleChangeFontStyle}
+        onClose={() => setSettingsOpen(false)}
+        onSave={async (next) => {
+          await api.saveSettings(next);
+          setSettings(next);
+          notify('偏好设置已保存');
+        }}
+      />
+
+      {lightbox && (
+        <Lightbox
+          images={lightbox.images}
+          index={lightbox.index}
+          onClose={() => setLightbox(null)}
+          onChangeIndex={(next) => setLightbox((prev) => (prev ? { ...prev, index: next } : null))}
         />
+      )}
 
-        <CommandPalette
-          open={cmdOpen}
-          onClose={() => setCmdOpen(false)}
-          localNotes={notes}
-          resolvedTheme={resolvedTheme}
-          onToggleTheme={handleToggleTheme}
-          onFocusComposer={() => {
-            setActiveView('all');
-            setActiveTag(null);
-            setActiveKind('all');
-            setSearchInput('');
-            setSearchQuery(null);
-            setComposerFocusTick((n) => n + 1);
-          }}
-          onApplySearchQuery={(q) => {
-            setActiveView('all');
-            setSearchInput(q);
-            setSearchQuery(q);
-          }}
-          onSelectNote={(note) => {
-            setActiveView(note.is_archived ? 'archived' : 'all');
-            setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [note, ...prev]));
-            setReaderState({ noteId: note.id, edit: false });
-          }}
-        />
-
-        <ShareModal
-          note={shareTarget}
-          onClose={() => setShareTarget(null)}
-          onNotify={notify}
-        />
-
-        <SettingsModal
-          open={settingsOpen}
-          settings={settings}
-          atmosphere={atmosphere}
-          fontStyle={fontStyle}
-          onChangeAtmosphere={handleSelectAtmosphere}
-          onChangeFontStyle={handleChangeFontStyle}
-          onClose={() => setSettingsOpen(false)}
-          onSave={async (next) => {
-            await api.saveSettings(next);
-            setSettings(next);
-            notify('偏好设置已保存');
-          }}
-        />
-
-        {lightbox && (
-          <Lightbox
-            images={lightbox.images}
-            index={lightbox.index}
-            onClose={() => setLightbox(null)}
-            onChangeIndex={(next) => setLightbox((prev) => (prev ? { ...prev, index: next } : null))}
-          />
-        )}
-
-        <ToastStack toasts={toasts} />
-      </div>
+      <ToastStack toasts={toasts} />
     </>
   );
 };

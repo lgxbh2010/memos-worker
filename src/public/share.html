@@ -17,25 +17,22 @@
     <script>
       (function () {
         var root = document.documentElement;
-        var savedAtmo = localStorage.getItem('memos-theme-b-v7');
+        var savedAtmo = localStorage.getItem('memos-theme-c-v8');
         var atmo =
-          savedAtmo === 'raycast' ||
-          savedAtmo === 'linear' ||
-          savedAtmo === 'emerald' ||
-          savedAtmo === 'daylight'
+          savedAtmo === 'paper' || savedAtmo === 'slate' || savedAtmo === 'midnight'
             ? savedAtmo
-            : 'raycast';
-        var theme = atmo === 'daylight' ? 'light' : 'dark';
+            : 'paper';
+        var theme = atmo === 'midnight' ? 'dark' : 'light';
         var font = localStorage.getItem('memos-font-v6') || 'sans';
         root.setAttribute('data-atmosphere', atmo);
         root.setAttribute('data-theme', theme);
         root.setAttribute('data-font', font);
       })();
     </script>
-    <script type="module" crossorigin src="/assets/share-BVk1qRf5.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/MarkdownBody-D7IddgK3.js">
-    <link rel="modulepreload" crossorigin href="/assets/Lightbox-B5tY--XX.js">
-    <link rel="stylesheet" crossorigin href="/assets/MarkdownBody-ClkIsL-r.css">
+    <script type="module" crossorigin src="/assets/share-OqTppRjM.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/MarkdownBody-Dk6iF5P3.js">
+    <link rel="modulepreload" crossorigin href="/assets/Lightbox-CU0YZpzd.js">
+    <link rel="stylesheet" crossorigin href="/assets/MarkdownBody-C18IR3qD.css">
   </head>
   <body>
     <div id="root"></div>
