@@ -14,7 +14,7 @@ export const ATMOSPHERE_OPTIONS: Array<{
   mode: ResolvedTheme;
   swatch: string;
 }> = [
-  { id: 'paper', label: '书房素宣', mode: 'light', swatch: 'linear-gradient(135deg, #f2efe9 0%, #d14d32 100%)' },
+  { id: 'paper', label: '书房素宣', mode: 'light', swatch: 'linear-gradient(135deg, #2d3035 0%, #b5442b 100%)' },
   { id: 'slate', label: '晴雾微蓝', mode: 'light', swatch: 'linear-gradient(135deg, #edf1f6 0%, #2563eb 100%)' },
   { id: 'midnight', label: '静夜墨蓝', mode: 'dark', swatch: 'linear-gradient(135deg, #0e1118 0%, #f06449 100%)' },
 ];

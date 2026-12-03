@@ -6,31 +6,31 @@
  *   3. 暖白纸面 + 细发丝线 + 极淡纸纹，代替通用的白卡灰阴影
  * ===================================================================== */
 
-/* ---------- Tokens：书房素宣（默认） ---------- */
+/* ---------- Tokens：深灰画布（默认） ---------- */
 html,
 html[data-atmosphere='paper'] {
-  --bg-canvas: #f3efe6;
-  --glow-top-1: rgba(214, 170, 120, 0.2);
-  --glow-top-2: rgba(240, 226, 200, 0.5);
+  --bg-canvas: #2d3035;
+  --glow-top-1: rgba(255, 255, 255, 0.03);
+  --glow-top-2: rgba(180, 190, 210, 0.03);
 
-  --bg-nav: rgba(246, 242, 234, 0.82);
-  --bg-card: #fffdf8;
-  --bg-card-hover: #fffdf8;
-  --bg-slot: #f7f3ea;
-  --bg-soft: #ede7da;
+  --bg-nav: rgba(34, 37, 42, 0.9);
+  --bg-card: #ffffff;
+  --bg-card-hover: #ffffff;
+  --bg-slot: #f6f7f9;
+  --bg-soft: #eaedf1;
   --bg-hover: rgba(64, 44, 20, 0.05);
   --bg-overlay: rgba(31, 27, 22, 0.38);
 
-  --border-warm: rgba(64, 44, 20, 0.095);
-  --border-strong: rgba(64, 44, 20, 0.2);
+  --border-warm: rgba(24, 26, 31, 0.085);
+  --border-strong: rgba(24, 26, 31, 0.18);
 
-  --ink-primary: #211d18;
-  --ink-secondary: #5c544a;
-  --ink-muted: #998f81;
+  --ink-primary: #1f2226;
+  --ink-secondary: #565b64;
+  --ink-muted: #8b919c;
 
-  --cta-bg: #211d18;
-  --cta-hover: #3a332b;
-  --cta-fg: #fffdf8;
+  --cta-bg: #1f2226;
+  --cta-hover: #343840;
+  --cta-fg: #ffffff;
 
   --accent: #b5442b;
   --accent-hover: #9a3722;
@@ -43,14 +43,12 @@ html[data-atmosphere='paper'] {
   --code-inline-fg: #8a3a24;
   --code-block-bg: #f7f3ea;
 
-  --shadow-card: 0 1px 0 rgba(64, 44, 20, 0.025), 0 1px 2px rgba(64, 44, 20, 0.04),
-    0 12px 28px -18px rgba(64, 44, 20, 0.22);
-  --shadow-card-hover: 0 1px 0 rgba(64, 44, 20, 0.03), 0 4px 10px -4px rgba(64, 44, 20, 0.08),
-    0 22px 40px -20px rgba(64, 44, 20, 0.3);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.2), 0 12px 28px -12px rgba(0, 0, 0, 0.34);
+  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.24), 0 20px 38px -14px rgba(0, 0, 0, 0.44);
   --shadow-popover: 0 14px 36px -10px rgba(64, 44, 20, 0.26);
   --shadow-modal: 0 30px 80px -20px rgba(31, 27, 22, 0.4);
 
-  --grain-opacity: 0.22;
+  --grain-opacity: 0.04;
 }
 
 /* ---------- Tokens：静夜墨蓝（深色）微调为墨色暖夜，减少「GitHub 暗色」感 ---------- */
@@ -685,4 +683,146 @@ html .journal-card .article-cover {
 
 .font-pill-btn {
   display: none;
+}
+
+/* ---------- 深灰画布前景对比度适配（仅影响 paper 默认主题） ---------- */
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar,
+html[data-atmosphere='paper'] .top-navbar {
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .brand,
+html[data-atmosphere='paper'] .top-navbar .brand {
+  color: #f3f4f6;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .top-nav-pill,
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .icon-btn,
+html[data-atmosphere='paper'] .top-navbar .top-nav-pill,
+html[data-atmosphere='paper'] .top-navbar .icon-btn {
+  color: rgba(243, 244, 246, 0.74);
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .top-nav-pill:hover,
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .icon-btn:hover,
+html[data-atmosphere='paper'] .top-navbar .top-nav-pill:hover,
+html[data-atmosphere='paper'] .top-navbar .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .top-nav-pill.active,
+html[data-atmosphere='paper'] .top-navbar .top-nav-pill.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .stage-search,
+html[data-atmosphere='paper'] .top-navbar .stage-search {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  color: #f3f4f6;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .stage-search-input,
+html[data-atmosphere='paper'] .top-navbar .stage-search-input {
+  color: #f3f4f6;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .stage-search-input::placeholder,
+html[data-atmosphere='paper'] .top-navbar .stage-search-input::placeholder {
+  color: rgba(243, 244, 246, 0.5);
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .stage-search .kbd,
+html[data-atmosphere='paper'] .top-navbar .stage-search .kbd {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(243, 244, 246, 0.78);
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .top-navbar .atmo-dots,
+html[data-atmosphere='paper'] .top-navbar .atmo-dots {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .kind-chip,
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .toolbar-right .btn,
+html[data-atmosphere='paper'] .gallery-toolbar .kind-chip,
+html[data-atmosphere='paper'] .gallery-toolbar .toolbar-right .btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(243, 244, 246, 0.86);
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .kind-chip:hover,
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .toolbar-right .btn:hover:not(:disabled),
+html[data-atmosphere='paper'] .gallery-toolbar .kind-chip:hover,
+html[data-atmosphere='paper'] .gallery-toolbar .toolbar-right .btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .kind-chip.active,
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .toolbar-right .btn.btn-primary,
+html[data-atmosphere='paper'] .gallery-toolbar .kind-chip.active,
+html[data-atmosphere='paper'] .gallery-toolbar .toolbar-right .btn.btn-primary {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1f2226;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .tag-pill-btn,
+html[data-atmosphere='paper'] .gallery-toolbar .tag-pill-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(243, 244, 246, 0.82);
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .tag-pill-btn.active,
+html[data-atmosphere='paper'] .gallery-toolbar .tag-pill-btn.active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1f2226;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .view-mode-switch,
+html[data-atmosphere='paper'] .gallery-toolbar .view-mode-switch {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .view-mode-btn,
+html[data-atmosphere='paper'] .gallery-toolbar .view-mode-btn {
+  color: rgba(243, 244, 246, 0.74);
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .view-mode-btn:hover,
+html[data-atmosphere='paper'] .gallery-toolbar .view-mode-btn:hover {
+  color: #ffffff;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .view-mode-btn.active,
+html[data-atmosphere='paper'] .gallery-toolbar .view-mode-btn.active {
+  background: #ffffff;
+  color: #1f2226;
+  box-shadow: none;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .journal-load-more .btn,
+html[data-atmosphere='paper'] .journal-load-more .btn {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f3f4f6;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .journal-load-more .btn:hover:not(:disabled),
+html[data-atmosphere='paper'] .journal-load-more .btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
 }
