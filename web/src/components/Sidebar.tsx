@@ -89,7 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       <div className={`drawer-scrim ${mobileOpen ? 'open' : ''}`} onClick={onCloseMobile} />
       <aside className={`rail-panel ${mobileOpen ? 'mobile-open' : ''}`} aria-label="手账侧栏">
-        <div className="rail-brand-card">
+        <div className="rail-masthead">
           <div className="rail-brand-top">
             <a href="/" className="brand">
               <span className="seal-dot" aria-hidden="true" />
@@ -107,8 +107,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
           <div className="rail-greeting">{greeting}</div>
-          <div className="rail-stats-line">
-            {stats ? `${stats.memos} 篇手账 · ${tags.length} 个标签` : '温润手账空间'}
+          <div className="rail-stats-line tabular">
+            {stats ? `${stats.memos} 篇手账 · ${tags.length} 个标签` : '个人手账空间'}
           </div>
         </div>
 
@@ -125,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Inbox size={15.5} strokeWidth={1.7} />
               <span>全部手账</span>
             </span>
-            {stats && <span className="rail-nav-count">{stats.memos}</span>}
+            {stats && <span className="rail-nav-count tabular">{stats.memos}</span>}
           </button>
 
           {showFavorites && (
@@ -179,17 +179,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <section className="walk-card" aria-label="随机漫步">
             <div className="walk-head">
               <span className="walk-badge">
-                <Compass size={12.5} />
+                <Compass size={12} />
                 <span>随机漫步</span>
               </span>
               <button
                 type="button"
-                className="walk-refresh-btn"
+                className="icon-btn"
+                style={{ width: 24, height: 24 }}
                 onClick={onRefreshWalk}
                 title="换一篇回顾"
+                aria-label="换一篇回顾"
               >
-                <RefreshCw size={11.5} />
-                <span>换一篇</span>
+                <RefreshCw size={12.5} />
               </button>
             </div>
             <button
@@ -202,22 +203,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="点击大窗重温此篇"
             >
               <div className="walk-snippet">
-                {extractPreviewSnippet(walkNote.content, 92) || '[图片或附件记录]'}
+                {extractPreviewSnippet(walkNote.content, 84) || '[图片或附件记录]'}
               </div>
-              <div className="walk-date">{formatCardTime(walkNote.created_at)}</div>
+              <div className="walk-date tabular">{formatCardTime(walkNote.created_at)}</div>
             </button>
           </section>
         )}
 
         {showTags && (
-          <section className="rail-tags-card" aria-label="标签">
+          <section className="rail-tags" aria-label="标签">
             <div className="rail-section-head">
-              <span># 标签索引</span>
-              {tags.length > 0 && <span className="mono">{tags.length}</span>}
+              <span>标签索引</span>
+              {tags.length > 0 && <span className="tabular">{tags.length}</span>}
             </div>
             {tags.length === 0 ? (
-              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                写下 #标签 自动归档
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                写下 #标签 即可自动归类
               </div>
             ) : (
               <div className="rail-tags-wrap">
@@ -232,9 +233,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onCloseMobile();
                     }}
                   >
-                    <Hash size={11.5} />
+                    <Hash size={11} />
                     <span>{tag.name}</span>
-                    <span className="tag-pill-count">{tag.count}</span>
+                    <span className="tag-pill-count tabular">{tag.count}</span>
                   </button>
                 ))}
               </div>
@@ -250,7 +251,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title={`阅读字体：${activeFontMeta.label}（点击切换）`}
           >
             <Type size={12} />
-            <span>{activeFontMeta.short} · {activeFontMeta.label}</span>
+            <span>{activeFontMeta.label}</span>
           </button>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -258,7 +259,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               className="icon-btn"
               onClick={onToggleTheme}
-              title={resolvedTheme === 'dark' ? '切换暖昼奶油' : '切换暖夜胡桃'}
+              title={resolvedTheme === 'dark' ? '切换日光瓷白' : '切换墨砚暗夜'}
               aria-label="切换主题"
             >
               {resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}

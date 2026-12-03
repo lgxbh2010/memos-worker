@@ -64,7 +64,7 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
     const el = textareaRef.current;
     if (!el || previewMode) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, 84), 320)}px`;
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 74), 320)}px`;
   }, [content, previewMode]);
 
   const filteredTags = useMemo(() => {
@@ -235,26 +235,6 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
       onDragLeave={() => setDragOver(false)}
       onDrop={handleDrop}
     >
-      <div className="composer-top-row">
-        <span className="composer-hint">支持 Markdown · 直接粘贴截图 · #标签 自动归档</span>
-        <div className="segmented">
-          <button
-            type="button"
-            className={!previewMode ? 'active' : ''}
-            onClick={() => setPreviewMode(false)}
-          >
-            撰写
-          </button>
-          <button
-            type="button"
-            className={previewMode ? 'active' : ''}
-            onClick={() => setPreviewMode(true)}
-          >
-            预览
-          </button>
-        </div>
-      </div>
-
       {!previewMode ? (
         <textarea
           ref={textareaRef}
@@ -267,7 +247,7 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
           onClick={(e) => updateTagSuggest(e.currentTarget.value, e.currentTarget.selectionStart)}
           onPaste={handlePaste}
           onKeyDown={handleKeyDown}
-          placeholder="记下此刻的一点灵感，或贴一张图、一条链接…"
+          placeholder="写下此刻的想法、链接或待办…（支持 Markdown、直接粘贴截图与 #标签）"
         />
       ) : (
         <div className="composer-preview">
@@ -282,7 +262,7 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
       {tagQuery && filteredTags.length > 0 && !previewMode && (
         <div
           className="tag-suggest-popover"
-          style={{ left: 22, bottom: 58 }}
+          style={{ left: 22, bottom: 56 }}
           role="listbox"
           aria-label="标签补全"
         >
@@ -297,7 +277,7 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
               }}
             >
               <span>#{t.name}</span>
-              <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+              <span className="tabular" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
                 {t.count}
               </span>
             </button>
@@ -328,74 +308,93 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
       )}
 
       <div className="composer-bar">
-        <div className="editor-tools">
-          <button
-            type="button"
-            className="icon-btn"
-            title="插入标签 (#)"
-            onClick={() => insertAtCursor('#', ' ', '标签')}
-          >
-            <Hash size={15.5} strokeWidth={1.7} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title="插入待办"
-            onClick={() => insertAtCursor('- [ ] ', '', '待办事项')}
-          >
-            <CheckSquare size={15.5} strokeWidth={1.7} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title="插入代码块"
-            onClick={() => insertAtCursor('```\n', '\n```', '代码内容')}
-          >
-            <FileCode2 size={15.5} strokeWidth={1.7} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title="上传图片"
-            disabled={uploadingImage}
-            onClick={() => imageInputRef.current?.click()}
-          >
-            {uploadingImage ? <Loader2 size={15.5} /> : <ImagePlus size={15.5} strokeWidth={1.7} />}
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title="添加附件"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Paperclip size={15.5} strokeWidth={1.7} />
-          </button>
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              if (e.target.files?.length) void handleIncomingFiles(e.target.files);
-              e.target.value = '';
-            }}
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            hidden
-            onChange={(e) => {
-              if (e.target.files?.length) void handleIncomingFiles(e.target.files);
-              e.target.value = '';
-            }}
-          />
+        <div className="composer-tools-left">
+          <div className="editor-tools">
+            <button
+              type="button"
+              className="icon-btn"
+              title="插入标签 (#)"
+              onClick={() => insertAtCursor('#', ' ', '标签')}
+            >
+              <Hash size={15} strokeWidth={1.7} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title="插入待办"
+              onClick={() => insertAtCursor('- [ ] ', '', '待办事项')}
+            >
+              <CheckSquare size={15} strokeWidth={1.7} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title="插入代码块"
+              onClick={() => insertAtCursor('```\n', '\n```', '代码内容')}
+            >
+              <FileCode2 size={15} strokeWidth={1.7} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title="上传图片"
+              disabled={uploadingImage}
+              onClick={() => imageInputRef.current?.click()}
+            >
+              {uploadingImage ? <Loader2 size={15} /> : <ImagePlus size={15} strokeWidth={1.7} />}
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title="添加附件"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Paperclip size={15} strokeWidth={1.7} />
+            </button>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files?.length) void handleIncomingFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files?.length) void handleIncomingFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
+          </div>
+
+          <div className="segmented">
+            <button
+              type="button"
+              className={!previewMode ? 'active' : ''}
+              onClick={() => setPreviewMode(false)}
+            >
+              撰写
+            </button>
+            <button
+              type="button"
+              className={previewMode ? 'active' : ''}
+              onClick={() => setPreviewMode(true)}
+            >
+              预览
+            </button>
+          </div>
         </div>
 
         <div className="editor-actions">
           {content.trim().length > 0 && (
-            <span className="char-count">{content.trim().length} 字</span>
+            <span className="char-count tabular">{content.trim().length} 字</span>
           )}
           <button
             type="button"
@@ -403,7 +402,7 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
             onClick={() => void submitForm()}
             disabled={submitting || uploadingImage}
           >
-            <Feather size={14} />
+            <Feather size={13.5} />
             <span>{submitting ? '存入中…' : '记下来'}</span>
             <kbd className="kbd">⌘↵</kbd>
           </button>

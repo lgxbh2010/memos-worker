@@ -181,7 +181,7 @@ export const ReaderSheetModal: React.FC<ReaderSheetModalProps> = ({
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="手账阅读纸面">
       <div className="reader-sheet" onClick={(e) => e.stopPropagation()}>
         <header className="reader-sheet-head">
-          <div className="reader-sheet-meta">
+          <div className="reader-sheet-meta tabular">
             <span>记录于 {formatFullTime(note.created_at)}</span>
             {note.updated_at !== note.created_at && (
               <span>· 更新于 {formatFullTime(note.updated_at)}</span>
@@ -351,7 +351,7 @@ export const ReaderSheetModal: React.FC<ReaderSheetModalProps> = ({
                     <div key={file.id} className="attachment-pill">
                       <Paperclip size={13} />
                       <span>{file.name}</span>
-                      <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                      <span className="tabular" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
                         {formatBytes(file.size)}
                       </span>
                       <div className="attachment-pill-actions">

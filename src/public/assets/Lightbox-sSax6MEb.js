@@ -1,4 +1,4 @@
-import{c as g,r as d,j as c,X as f,C as p}from"./MarkdownBody-D_sJBToO.js";/**
+import{c as g,r as d,j as c,X as f,C as p}from"./MarkdownBody-BPV9Tifb.js";/**
  * @license lucide-react v0.511.0 - ISC
  *
  * This source code is licensed under the ISC license.

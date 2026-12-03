@@ -69,7 +69,7 @@ export const AttachmentsView: React.FC<AttachmentsViewProps> = ({
             </button>
           ))}
         </div>
-        <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+        <span className="tabular" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
           共 {filtered.length} 项
         </span>
       </div>

@@ -200,7 +200,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       <span className="cmd-item-title">
                         {extractPreviewSnippet(note.content, 80) || '[附件笔记]'}
                       </span>
-                      <span className="cmd-item-meta">{formatRelativeTime(note.updated_at)}</span>
+                      <span className="cmd-item-meta tabular">{formatRelativeTime(note.updated_at)}</span>
                     </div>
                   </button>
                 ))}

@@ -447,7 +447,7 @@ export const PaperEditor: React.FC<PaperEditorProps> = ({
 
         <div className="editor-actions">
           {content.trim().length > 0 && (
-            <span className="char-count">{content.trim().length} 字</span>
+            <span className="char-count tabular">{content.trim().length} 字</span>
           )}
           {mode === 'edit' && (
             <label

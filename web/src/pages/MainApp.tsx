@@ -362,8 +362,8 @@ export const MainApp: React.FC = () => {
   );
 
   const viewTitleMap: Record<NavView, string> = {
-    all: '手账流',
-    favorites: '珍藏夹',
+    all: '手账',
+    favorites: '珍藏',
     archived: '归档箱',
     attachments: '图片与附件库',
   };
@@ -371,7 +371,7 @@ export const MainApp: React.FC = () => {
   if (authState === 'checking') {
     return (
       <div className="auth-screen">
-        <div className="mono" style={{ color: 'var(--ink-muted)', fontSize: 13 }}>
+        <div style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>
           正在推开手账书房…
         </div>
       </div>
@@ -454,7 +454,7 @@ export const MainApp: React.FC = () => {
             </button>
             <h1 className="stage-title">{viewTitleMap[activeView]}</h1>
             {activeView !== 'attachments' && (
-              <span className="stage-count-badge">{visibleNotes.length} 篇</span>
+              <span className="stage-count-text tabular">{visibleNotes.length} 篇</span>
             )}
           </div>
 
@@ -637,8 +637,8 @@ export const MainApp: React.FC = () => {
 
       {mergeMode && (
         <div className="merge-floating-bar" role="region" aria-label="多选合并操作栏">
-          <span style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-            已选 <strong className="mono">{mergeIds.length}</strong> / 2 篇（先选为主卡，后选并入末尾）
+          <span className="tabular" style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
+            已选 <strong>{mergeIds.length}</strong> / 2 篇（先选为主卡，后选并入末尾）
           </span>
           <button
             type="button"

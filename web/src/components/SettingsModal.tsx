@@ -65,8 +65,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {(
                 [
                   { id: 'system', label: '跟随系统' },
-                  { id: 'light', label: '暖昼奶油' },
-                  { id: 'dark', label: '暖夜胡桃' },
+                  { id: 'light', label: '日光瓷白' },
+                  { id: 'dark', label: '墨砚暗夜' },
                 ] as const
               ).map((item) => (
                 <button

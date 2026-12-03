@@ -183,15 +183,15 @@ export const JournalCard: React.FC<JournalCardProps> = ({
     >
       <header className="journal-card-head">
         <div className="journal-card-badges">
-          <span className="journal-date-pill">{formatCardTime(note.updated_at)}</span>
+          <span className="journal-date-text tabular">{formatCardTime(note.updated_at)}</span>
           {isPinned && (
             <span className="kicker-pill pin">
-              <Pin size={10.5} /> 置顶
+              <Pin size={10} /> 置顶
             </span>
           )}
           {isFavorited && (
             <span className="kicker-pill fav">
-              <Star size={10.5} /> 珍藏
+              <Star size={10} /> 珍藏
             </span>
           )}
         </div>
@@ -201,14 +201,14 @@ export const JournalCard: React.FC<JournalCardProps> = ({
             <Check size={13} />
           </span>
         ) : (
-          <div className="journal-card-actions" ref={menuWrapRef}>
+          <div className={`journal-card-actions ${menuOpen ? 'open' : ''}`} ref={menuWrapRef}>
             <button
               type="button"
               className="icon-btn"
               title="大窗阅读"
               onClick={() => onOpenReader(note, false)}
             >
-              <Maximize2 size={14} />
+              <Maximize2 size={13.5} />
             </button>
             <button
               type="button"
@@ -216,7 +216,7 @@ export const JournalCard: React.FC<JournalCardProps> = ({
               title="编辑"
               onClick={() => onOpenReader(note, true)}
             >
-              <Pencil size={14} />
+              <Pencil size={13.5} />
             </button>
             <button
               type="button"
@@ -224,7 +224,7 @@ export const JournalCard: React.FC<JournalCardProps> = ({
               title="复制 Markdown 原文"
               onClick={() => void handleCopyMarkdown()}
             >
-              <Copy size={14} />
+              <Copy size={13.5} />
             </button>
             <button
               type="button"
@@ -232,7 +232,7 @@ export const JournalCard: React.FC<JournalCardProps> = ({
               title="更多操作"
               onClick={() => setMenuOpen((v) => !v)}
             >
-              <MoreHorizontal size={15} />
+              <MoreHorizontal size={14.5} />
             </button>
 
             {menuOpen && (
@@ -324,13 +324,13 @@ export const JournalCard: React.FC<JournalCardProps> = ({
           <div className="journal-card-fade">
             <button
               type="button"
-              className="read-more-pill"
+              className="read-more-link"
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenReader(note, false);
               }}
             >
-              <span>展开阅读全文</span>
+              <span>阅读全文</span>
               <ArrowRight size={13.5} />
             </button>
           </div>
@@ -345,7 +345,7 @@ export const JournalCard: React.FC<JournalCardProps> = ({
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {file.name}
               </span>
-              <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+              <span className="tabular" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
                 {formatBytes(file.size)}
               </span>
               <div className="attachment-pill-actions">

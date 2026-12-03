@@ -1,65 +1,70 @@
 :root {
-  --font-sans: 'Plus Jakarta Sans', 'HarmonyOS_Regular', 'Noto Sans SC', -apple-system, BlinkMacSystemFont,
-    'PingFang SC', 'Hiragino Sans GB', sans-serif;
-  --font-wenkai: 'Plus Jakarta Sans', 'LXGW WenKai Screen', 'HarmonyOS_Regular', 'Noto Sans SC', sans-serif;
-  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-body: var(--font-wenkai);
+  --font-sans: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-serif: 'Newsreader', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  --font-wenkai: 'LXGW WenKai Screen', 'Noto Sans SC', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-body: var(--font-sans);
 
   --radius-xs: 6px;
   --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 22px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 18px;
   --radius-pill: 999px;
 
   --ease-quiet: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 170ms;
+  --dur-fast: 160ms;
   --dur-med: 260ms;
 
-  /* Light: 暖奶油 × 陶土橘棕 × 鼠尾草绿 (Warm Humanist) */
+  /* Light: 日光瓷白 × 深焙墨黑 × 克制朱陶 (Modern Editorial Stationery) */
   color-scheme: light;
-  --bg-canvas: #f5efe6;
-  --bg-card: #fffdf9;
-  --bg-soft: #ede5d8;
-  --bg-hover: rgba(74, 55, 40, 0.055);
-  --bg-overlay: rgba(43, 35, 29, 0.36);
+  --bg-canvas: #f6f4ef;
+  --bg-card: #ffffff;
+  --bg-subtle: #faf9f6;
+  --bg-soft: #efece5;
+  --bg-hover: rgba(28, 25, 23, 0.045);
+  --bg-overlay: rgba(24, 23, 21, 0.36);
 
-  --border-warm: rgba(116, 92, 68, 0.13);
-  --border-strong: rgba(116, 92, 68, 0.24);
+  --border-warm: rgba(28, 25, 23, 0.08);
+  --border-strong: rgba(28, 25, 23, 0.16);
 
-  --ink-primary: #2b231d;
-  --ink-secondary: #6f6256;
-  --ink-muted: #9e8f81;
+  --ink-primary: #181715;
+  --ink-secondary: #57534e;
+  --ink-muted: #948e86;
 
-  --accent: #c45d3e;
-  --accent-hover: #ac4c30;
-  --accent-soft: rgba(196, 93, 62, 0.1);
-  --accent-on: #fffdf9;
+  --cta-bg: #1c1917;
+  --cta-hover: #302b27;
+  --cta-fg: #fafaf9;
 
-  --sage: #4e7054;
-  --sage-soft: rgba(78, 112, 84, 0.11);
+  --accent: #c84b31;
+  --accent-hover: #ae3b23;
+  --accent-soft: rgba(200, 75, 49, 0.085);
+  --accent-on: #ffffff;
 
-  --danger: #b83b32;
-  --danger-soft: rgba(184, 59, 50, 0.1);
-  --star-color: #b7812c;
+  --sage: #3d6348;
+  --sage-soft: rgba(61, 99, 72, 0.09);
+
+  --danger: #c84b31;
+  --danger-soft: rgba(200, 75, 49, 0.09);
+  --star-color: #b4781f;
   --warning: #b7791f;
 
-  --code-inline-bg: #efe7da;
-  --code-inline-fg: #9f4024;
-  --code-block-bg: #f6f0e6;
+  --code-inline-bg: #f3f1ec;
+  --code-inline-fg: #a63a24;
+  --code-block-bg: #faf9f6;
 
-  --shadow-card: 0 2px 10px rgba(96, 70, 44, 0.048), 0 1px 2px rgba(96, 70, 44, 0.04);
-  --shadow-card-hover: 0 10px 28px rgba(96, 70, 44, 0.095), 0 2px 6px rgba(96, 70, 44, 0.05);
-  --shadow-composer: 0 8px 28px rgba(96, 70, 44, 0.075), 0 1px 3px rgba(96, 70, 44, 0.04);
-  --shadow-popover: 0 10px 30px rgba(72, 50, 30, 0.12);
-  --shadow-modal: 0 24px 64px rgba(56, 38, 22, 0.18);
+  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.04), 0 6px 20px -4px rgba(28, 25, 23, 0.045);
+  --shadow-card-hover: 0 2px 6px rgba(28, 25, 23, 0.05), 0 14px 32px -6px rgba(28, 25, 23, 0.085);
+  --shadow-composer: 0 1px 3px rgba(28, 25, 23, 0.04), 0 10px 28px -6px rgba(28, 25, 23, 0.06);
+  --shadow-nav-active: 0 1px 3px rgba(28, 25, 23, 0.07), 0 1px 1px rgba(28, 25, 23, 0.03);
+  --shadow-popover: 0 10px 30px -4px rgba(28, 25, 23, 0.12), 0 2px 6px rgba(28, 25, 23, 0.04);
+  --shadow-modal: 0 24px 64px -8px rgba(24, 23, 21, 0.18);
 
   /* 兼容别名 */
   --paper-nav: var(--bg-canvas);
-  --paper-list: var(--bg-soft);
+  --paper-list: var(--bg-subtle);
   --paper-canvas: var(--bg-card);
-  --paper-subtle: var(--bg-soft);
+  --paper-subtle: var(--bg-subtle);
   --paper-active: var(--accent-soft);
   --paper-hover: var(--bg-hover);
   --rule-hairline: var(--border-warm);
@@ -68,9 +73,9 @@
   --seal-red: var(--accent);
   --seal-red-hover: var(--accent-hover);
   --seal-soft: var(--accent-soft);
-  --btn-ink: var(--accent);
-  --btn-ink-hover: var(--accent-hover);
-  --btn-ink-fg: var(--accent-on);
+  --btn-ink: var(--cta-bg);
+  --btn-ink-hover: var(--cta-hover);
+  --btn-ink-fg: var(--cta-fg);
   --text-primary: var(--ink-primary);
   --text-secondary: var(--ink-secondary);
   --text-muted: var(--ink-muted);
@@ -80,50 +85,56 @@ html[data-font='sans'] {
   --font-body: var(--font-sans);
 }
 
+html[data-font='serif'] {
+  --font-body: var(--font-serif);
+}
+
 html[data-font='wenkai'] {
   --font-body: var(--font-wenkai);
 }
 
-html[data-font='serif'] {
-  --font-body: 'Plus Jakarta Sans', var(--font-serif);
-}
-
 html[data-theme='dark'] {
-  /* Dark: 暖胡桃木与烛光 (Warm Espresso Dark) */
+  /* Dark: 墨砚暗夜 (Deep Warm Obsidian) */
   color-scheme: dark;
-  --bg-canvas: #181411;
-  --bg-card: #231e1a;
-  --bg-soft: #2d2722;
-  --bg-hover: rgba(242, 228, 210, 0.065);
-  --bg-overlay: rgba(10, 8, 6, 0.68);
+  --bg-canvas: #121110;
+  --bg-card: #1b1a18;
+  --bg-subtle: #22201d;
+  --bg-soft: #2a2723;
+  --bg-hover: rgba(255, 252, 245, 0.055);
+  --bg-overlay: rgba(8, 8, 7, 0.7);
 
-  --border-warm: rgba(242, 228, 210, 0.09);
-  --border-strong: rgba(242, 228, 210, 0.18);
+  --border-warm: rgba(255, 252, 245, 0.08);
+  --border-strong: rgba(255, 252, 245, 0.16);
 
-  --ink-primary: #f3ece3;
-  --ink-secondary: #b0a396;
-  --ink-muted: #7c7065;
+  --ink-primary: #f3f0ea;
+  --ink-secondary: #a6a096;
+  --ink-muted: #6e6962;
 
-  --accent: #de7a5b;
-  --accent-hover: #ea8c6e;
-  --accent-soft: rgba(222, 122, 91, 0.15);
-  --accent-on: #1e1713;
+  --cta-bg: #f3f0ea;
+  --cta-hover: #ffffff;
+  --cta-fg: #121110;
 
-  --sage: #86ae8d;
-  --sage-soft: rgba(134, 174, 141, 0.15);
+  --accent: #e46b50;
+  --accent-hover: #ed8168;
+  --accent-soft: rgba(228, 107, 80, 0.14);
+  --accent-on: #121110;
 
-  --danger: #e2746b;
-  --danger-soft: rgba(226, 116, 107, 0.15);
-  --star-color: #d9ac59;
-  --warning: #d9ac59;
+  --sage: #7eb18b;
+  --sage-soft: rgba(126, 177, 139, 0.14);
 
-  --code-inline-bg: #312a24;
-  --code-inline-fg: #ea987d;
-  --code-block-bg: #1c1815;
+  --danger: #e46b50;
+  --danger-soft: rgba(228, 107, 80, 0.14);
+  --star-color: #dfaf56;
+  --warning: #dfaf56;
 
-  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.22);
-  --shadow-card-hover: 0 12px 32px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.28);
-  --shadow-composer: 0 10px 30px rgba(0, 0, 0, 0.34);
-  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.5);
-  --shadow-modal: 0 26px 68px rgba(0, 0, 0, 0.66);
+  --code-inline-bg: #262420;
+  --code-inline-fg: #ec8f79;
+  --code-block-bg: #171614;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 22px -4px rgba(0, 0, 0, 0.28);
+  --shadow-card-hover: 0 4px 10px rgba(0, 0, 0, 0.35), 0 16px 36px -6px rgba(0, 0, 0, 0.45);
+  --shadow-composer: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 30px -6px rgba(0, 0, 0, 0.38);
+  --shadow-nav-active: 0 1px 4px rgba(0, 0, 0, 0.32);
+  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.52);
+  --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.68);
 }
