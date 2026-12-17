@@ -281,4 +281,33 @@ export const api = {
       method: 'DELETE',
     });
   },
+
+  // MCP & Backup APIs
+  getMcpToken() {
+    return requestJson<{ token: string | null; endpoint: string }>('/api/mcp/token');
+  },
+
+  generateMcpToken() {
+    return requestJson<{ token: string; endpoint: string }>('/api/mcp/token', {
+      method: 'POST',
+    });
+  },
+
+  revokeMcpToken() {
+    return requestJson<{ token: null; endpoint: string }>('/api/mcp/token', {
+      method: 'DELETE',
+    });
+  },
+
+  exportBackup() {
+    return requestJson<{
+      exportedAt: string;
+      version: string;
+      stats: { notesCount: number; docsCount: number; tagsCount: number };
+      settings: UserSettings;
+      tags: TagInfo[];
+      notes: Note[];
+      docs: DocsNode[];
+    }>('/api/export');
+  },
 };

@@ -1259,3 +1259,140 @@ html[data-atmosphere='paper'] .journal-load-more .btn:hover:not(:disabled) {
     font-size: 22px;
   }
 }
+
+/* ---------- 12. V12 新增：阅读目录大纲、速记模板浮层、设置页效率工具 ---------- */
+.modal-panel {
+  max-width: 560px;
+}
+
+.reader-toc {
+  background: var(--bg-slot);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+
+.reader-toc-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.reader-toc-toggle:hover {
+  color: var(--ink-primary);
+}
+
+.reader-toc-list {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reader-toc-item {
+  text-align: left;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  padding: 3px 6px;
+  border-radius: 6px;
+  transition: background-color var(--dur-fast) var(--ease-quiet),
+    color var(--dur-fast) var(--ease-quiet);
+}
+
+.reader-toc-item:hover {
+  background: var(--bg-soft);
+  color: var(--accent);
+}
+
+.reader-toc-item.level-2 { padding-left: 16px; }
+.reader-toc-item.level-3 { padding-left: 28px; }
+.reader-toc-item.level-4 { padding-left: 40px; }
+
+.template-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  width: 248px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-warm);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.template-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-quiet);
+}
+
+.template-item:hover {
+  background: var(--bg-slot);
+}
+
+.template-item-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.template-item-desc {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.settings-tool-box {
+  background: var(--bg-slot);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-tool-head {
+  font-size: var(--text-body);
+  color: var(--ink-primary);
+}
+
+.settings-tool-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.settings-tool-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.settings-code-preview {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-primary);
+  overflow-x: auto;
+  white-space: pre;
+}

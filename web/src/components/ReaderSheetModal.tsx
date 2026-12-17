@@ -6,7 +6,11 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileDown,
+  FileText,
+  Image as ImageIcon,
   Link2,
+  ListTree,
   MoreHorizontal,
   Paperclip,
   Pencil,
@@ -18,6 +22,12 @@ import {
 } from 'lucide-react';
 import type { Note, TagInfo, UserSettings } from '../types/memo';
 import { api } from '../lib/api';
+import {
+  copyRichHtmlFromElement,
+  downloadSingleMarkdown,
+  exportNoteAsLongImage,
+  type TocHeading,
+} from '../lib/exportUtils';
 import { toggleTaskAtIndex } from '../lib/markdown';
 import { formatBytes, formatFullTime } from '../lib/time';
 import { MarkdownBody } from './MarkdownBody';
@@ -52,8 +62,55 @@ export const ReaderSheetModal: React.FC<ReaderSheetModalProps> = ({
 }) => {
   const [editing, setEditing] = useState(initialEdit);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tocOpen, setTocOpen] = useState(true);
+  const [headings, setHeadings] = useState<TocHeading[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const mdWrapRef = useRef<HTMLDivElement>(null);
+
+  const findTocElements = (mdRoot: Element): HTMLElement[] => {
+    const std = Array.from(mdRoot.querySelectorAll('h1, h2, h3, h4')) as HTMLElement[];
+    if (std.length >= 2) return std;
+
+    // 兼容微信公众号/头条等加粗小标题（支持 <p><strong>...</strong></p> 及 marked breaks:true 同段 <br> 分隔）
+    return (Array.from(mdRoot.querySelectorAll('p strong')) as HTMLElement[]).filter((el) => {
+      const txt = (el.textContent || '').trim();
+      if (txt.length < 3 || txt.length > 42) return false;
+      if (!/^([一二三四五六七八九十]+|\d+)[、.．]/.test(txt)) return false;
+      const prev = el.previousSibling;
+      const next = el.nextSibling;
+      const atLineStart = !prev || prev.nodeName === 'BR' || (prev.nodeType === Node.TEXT_NODE && !(prev.nodeValue || '').trim() && (!prev.previousSibling || prev.previousSibling.nodeName === 'BR'));
+      const atLineEnd = !next || next.nodeName === 'BR' || (next.nodeType === Node.TEXT_NODE && !(next.nodeValue || '').trim() && (!next.nextSibling || next.nextSibling.nodeName === 'BR'));
+      return atLineStart && atLineEnd;
+    });
+  };
+
+  useEffect(() => {
+    if (!note || editing) {
+      setHeadings([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const mdRoot = mdWrapRef.current?.querySelector('.md-content');
+      if (!mdRoot) return;
+      const els = findTocElements(mdRoot);
+      setHeadings(
+        els.map((el, i) => {
+          const txt = (el.textContent || '').trim();
+          const tag = el.tagName;
+          let level = 2;
+          if (/^H[1-4]$/.test(tag)) {
+            level = Number(tag.slice(1)) || 2;
+          } else {
+            level = /^[一二三四五六七八九十]+[、.．]/.test(txt) ? 1 : 2;
+          }
+          return { index: i, level, text: txt };
+        })
+      );
+    }, 30);
+    return () => window.clearTimeout(timer);
+  }, [note?.id, note?.content, editing]);
 
   useEffect(() => {
     setEditing(initialEdit);
@@ -167,6 +224,56 @@ export const ReaderSheetModal: React.FC<ReaderSheetModalProps> = ({
     }
   };
 
+  const handleCopyRichHtml = async () => {
+    setMenuOpen(false);
+    const mdRoot = mdWrapRef.current?.querySelector('.md-content') as HTMLElement | null;
+    if (!mdRoot) {
+      await handleCopyMarkdown();
+      return;
+    }
+    try {
+      const mode = await copyRichHtmlFromElement(mdRoot, note.content);
+      onNotify(
+        mode === 'rich'
+          ? '已带排版复制（可直接粘贴至公众号/飞书/知乎）'
+          : '已复制纯文本（当前浏览器不支持富文本剪贴板）'
+      );
+    } catch {
+      onNotify('带排版复制失败', 'error');
+    }
+  };
+
+  const handleExportMarkdown = () => {
+    setMenuOpen(false);
+    downloadSingleMarkdown(note);
+    onNotify('已导出 Markdown 文件');
+  };
+
+  const handleExportLongImage = () => {
+    setMenuOpen(false);
+    try {
+      exportNoteAsLongImage(note);
+      onNotify('正在生成高清长图…');
+    } catch {
+      onNotify('生成长图失败', 'error');
+    }
+  };
+
+  const handleJumpToHeading = (headingIndex: number) => {
+    const scrollEl = scrollContainerRef.current;
+    const mdRoot = mdWrapRef.current?.querySelector('.md-content');
+    if (!scrollEl || !mdRoot) return;
+    const targets = findTocElements(mdRoot);
+    const target = targets[headingIndex];
+    if (!target) return;
+    const topOffset =
+      target.getBoundingClientRect().top -
+      scrollEl.getBoundingClientRect().top +
+      scrollEl.scrollTop -
+      20;
+    scrollEl.scrollTo({ top: Math.max(0, topOffset), behavior: 'smooth' });
+  };
+
   const handleShareAttachment = async (fileId: string) => {
     try {
       const res = await api.shareFile(note.id, fileId);
@@ -244,6 +351,14 @@ export const ReaderSheetModal: React.FC<ReaderSheetModalProps> = ({
                 <button
                   type="button"
                   className="icon-btn"
+                  title="带排版复制（可直接粘到公众号/知乎）"
+                  onClick={() => void handleCopyRichHtml()}
+                >
+                  <FileText size={14.5} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
                   title="复制 Markdown 原文"
                   onClick={() => void handleCopyMarkdown()}
                 >
@@ -260,6 +375,31 @@ export const ReaderSheetModal: React.FC<ReaderSheetModalProps> = ({
 
                 {menuOpen && (
                   <div className="memo-menu-popover" role="menu">
+                    <button
+                      type="button"
+                      className="memo-menu-item"
+                      onClick={() => void handleCopyRichHtml()}
+                    >
+                      <FileText size={14} />
+                      <span>带排版复制（公众号）</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="memo-menu-item"
+                      onClick={handleExportMarkdown}
+                    >
+                      <FileDown size={14} />
+                      <span>导出 Markdown (.md)</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="memo-menu-item"
+                      onClick={handleExportLongImage}
+                    >
+                      <ImageIcon size={14} />
+                      <span>导出高清长图 (.png)</span>
+                    </button>
+                    <div className="memo-menu-sep" />
                     {settings?.showArchive !== false && (
                       <button
                         type="button"
@@ -301,7 +441,7 @@ export const ReaderSheetModal: React.FC<ReaderSheetModalProps> = ({
           </div>
         </header>
 
-        <div className="reader-sheet-scroll">
+        <div className="reader-sheet-scroll" ref={scrollContainerRef}>
           {editing ? (
             <PaperEditor
               key={`modal-edit-${note.id}`}
@@ -332,7 +472,37 @@ export const ReaderSheetModal: React.FC<ReaderSheetModalProps> = ({
             />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <div onDoubleClick={() => setEditing(true)}>
+              {headings.length >= 2 && (
+                <nav className="reader-toc" aria-label="文章目录">
+                  <button
+                    type="button"
+                    className="reader-toc-toggle"
+                    onClick={() => setTocOpen((v) => !v)}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <ListTree size={14} />
+                      <span>目录大纲（{headings.length} 节）</span>
+                    </span>
+                    <span>{tocOpen ? '收起' : '展开'}</span>
+                  </button>
+                  {tocOpen && (
+                    <div className="reader-toc-list">
+                      {headings.map((h) => (
+                        <button
+                          key={h.index}
+                          type="button"
+                          className={`reader-toc-item level-${h.level}`}
+                          onClick={() => handleJumpToHeading(h.index)}
+                        >
+                          {h.text}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </nav>
+              )}
+
+              <div ref={mdWrapRef} onDoubleClick={() => setEditing(true)}>
                 <MarkdownBody
                   content={note.content}
                   onTagClick={(tag) => {

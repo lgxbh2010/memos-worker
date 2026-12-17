@@ -63,6 +63,11 @@ async function handleApiRequest(request, env) {
 		return handleLogout(request, env);
 	}
 
+	// --- Remote MCP 协议端点 (/mcp 与 /api/mcp，支持 Bearer Token 或已登录 Session) ---
+	if (pathname === '/mcp' || pathname === '/api/mcp') {
+		return handleMcpRequest(request, env);
+	}
+
 	// --- 从这里开始，所有 API 都需要认证 ---
 	const session = await isSessionAuthenticated(request, env);
 	if (!session) {
@@ -133,6 +138,12 @@ async function handleApiRequest(request, env) {
 		if (request.method === 'PUT') {
 			return handleSetSettings(request, env);
 		}
+	}
+	if (pathname === '/api/mcp/token') {
+		return handleMcpTokenManage(request, env);
+	}
+	if (request.method === 'GET' && pathname === '/api/export') {
+		return handleExportBackup(request, env);
 	}
 	if (request.method === 'POST' && pathname === '/api/upload/image') {
 		return handleStandaloneImageUpload(request, env);
@@ -2024,4 +2035,452 @@ async function handleMergeNotes(request, env) {
 function jsonResponse(data, status = 200, headers = new Headers()) {
 	headers.set('Content-Type', 'application/json');
 	return new Response(JSON.stringify(data, null, 2), { status, headers });
+}
+
+const MCP_TOKEN_KV_KEY = 'mcp_access_token';
+
+function generateMcpToken() {
+	const bytes = new Uint8Array(24);
+	crypto.getRandomValues(bytes);
+	const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+	return `memos_${hex}`;
+}
+
+function mcpCorsHeaders() {
+	return {
+		'Access-Control-Allow-Origin': '*',
+		'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+		'Access-Control-Allow-Headers': 'Content-Type, Authorization, Mcp-Session-Id, Accept',
+		'Access-Control-Max-Age': '86400',
+	};
+}
+
+function mcpJsonResponse(data, status = 200) {
+	const headers = new Headers(mcpCorsHeaders());
+	headers.set('Content-Type', 'application/json; charset=utf-8');
+	return new Response(JSON.stringify(data), { status, headers });
+}
+
+async function isMcpAuthenticated(request, env) {
+	const authHeader = request.headers.get('Authorization') || '';
+	const url = new URL(request.url);
+	let token = '';
+	if (authHeader.toLowerCase().startsWith('bearer ')) {
+		token = authHeader.slice(7).trim();
+	} else if (url.searchParams.get('token')) {
+		token = url.searchParams.get('token').trim();
+	}
+
+	if (token) {
+		if (env.MCP_TOKEN && token === env.MCP_TOKEN) return true;
+		const savedToken = await env.NOTES_KV.get(MCP_TOKEN_KV_KEY);
+		if (savedToken && token === savedToken) return true;
+	}
+
+	const session = await isSessionAuthenticated(request, env);
+	return Boolean(session);
+}
+
+/**
+ * 管理 Remote MCP 访问令牌（需已登录 Session）
+ */
+async function handleMcpTokenManage(request, env) {
+	const origin = new URL(request.url).origin;
+	if (request.method === 'GET') {
+		const token = await env.NOTES_KV.get(MCP_TOKEN_KV_KEY);
+		return jsonResponse({
+			token: token || null,
+			endpoint: `${origin}/mcp`,
+		});
+	}
+	if (request.method === 'POST') {
+		const token = generateMcpToken();
+		await env.NOTES_KV.put(MCP_TOKEN_KV_KEY, token);
+		return jsonResponse({
+			token,
+			endpoint: `${origin}/mcp`,
+		});
+	}
+	if (request.method === 'DELETE') {
+		await env.NOTES_KV.delete(MCP_TOKEN_KV_KEY);
+		return jsonResponse({ token: null, endpoint: `${origin}/mcp` });
+	}
+	return new Response('Method Not Allowed', { status: 405 });
+}
+
+/**
+ * 导出完整数据库与设置备份 JSON
+ */
+async function handleExportBackup(request, env) {
+	try {
+		const db = env.DB;
+		const [notesRes, tagsRes, docsRes, settings] = await Promise.all([
+			db.prepare('SELECT * FROM notes ORDER BY created_at DESC').all(),
+			db.prepare(`
+				SELECT t.name, COUNT(nt.note_id) AS count
+				FROM tags t
+				LEFT JOIN note_tags nt ON t.id = nt.tag_id
+				GROUP BY t.id, t.name
+				HAVING count > 0
+				ORDER BY count DESC, t.name ASC
+			`).all(),
+			db.prepare('SELECT * FROM nodes ORDER BY created_at ASC').all().catch(() => ({ results: [] })),
+			env.NOTES_KV.get('user_settings', 'json'),
+		]);
+
+		const notes = (notesRes.results || []).map((n) => {
+			let files = [];
+			if (typeof n.files === 'string') {
+				try { files = JSON.parse(n.files); } catch { files = []; }
+			} else if (Array.isArray(n.files)) {
+				files = n.files;
+			}
+			return { ...n, files };
+		});
+
+		const docs = docsRes.results || [];
+		const payload = {
+			exportedAt: new Date().toISOString(),
+			version: '2.1',
+			stats: {
+				notesCount: notes.length,
+				docsCount: docs.length,
+				tagsCount: (tagsRes.results || []).length,
+			},
+			settings: settings || {},
+			tags: tagsRes.results || [],
+			notes,
+			docs,
+		};
+
+		const headers = new Headers();
+		headers.set('Content-Type', 'application/json; charset=utf-8');
+		headers.set('Cache-Control', 'no-store');
+		return new Response(JSON.stringify(payload, null, 2), { status: 200, headers });
+	} catch (e) {
+		console.error('Export Backup Error:', e.message);
+		return jsonResponse({ error: 'Export failed', message: e.message }, 500);
+	}
+}
+
+const MCP_TOOLS = [
+	{
+		name: 'search_notes',
+		description: 'Search personal notes in Memos using full-text search with substring fallback.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				query: { type: 'string', description: 'Keywords, URL, domain, IP, or phrase to search' },
+				limit: { type: 'integer', description: 'Max notes to return (default 10, max 30)' },
+				include_archived: { type: 'boolean', description: 'Include archived notes (default false)' },
+			},
+			required: ['query'],
+		},
+	},
+	{
+		name: 'list_notes',
+		description: 'List recent notes from Memos, optionally filtered by tag, favorites, or archive state.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				page: { type: 'integer', description: '1-based page number (default 1)' },
+				limit: { type: 'integer', description: 'Items per page (default 10, max 30)' },
+				tag: { type: 'string', description: 'Optional tag name without # prefix' },
+				favorites_only: { type: 'boolean', description: 'Only return favorited notes' },
+				archived: { type: 'boolean', description: 'Return archived notes instead of active ones' },
+			},
+		},
+	},
+	{
+		name: 'get_note',
+		description: 'Get full details and Markdown content of a single note by ID.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'integer', description: 'Numeric note ID' },
+			},
+			required: ['id'],
+		},
+	},
+	{
+		name: 'create_note',
+		description: 'Create a new Markdown note in Memos (automatically extracts #tags and image URLs).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				content: { type: 'string', description: 'Markdown content of the note' },
+				pinned: { type: 'boolean', description: 'Whether to pin the note (default false)' },
+				favorited: { type: 'boolean', description: 'Whether to favorite the note (default false)' },
+			},
+			required: ['content'],
+		},
+	},
+	{
+		name: 'update_note',
+		description: 'Update an existing note content or pin/favorite/archive flags.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'integer', description: 'Numeric note ID' },
+				content: { type: 'string', description: 'Updated Markdown content' },
+				is_pinned: { type: 'boolean', description: 'Pin state' },
+				is_favorited: { type: 'boolean', description: 'Favorite state' },
+				is_archived: { type: 'boolean', description: 'Archive state' },
+			},
+			required: ['id'],
+		},
+	},
+	{
+		name: 'list_tags',
+		description: 'List all active tags and their note counts.',
+		inputSchema: {
+			type: 'object',
+			properties: {},
+		},
+	},
+];
+
+async function executeMcpTool(name, args, env) {
+	const db = env.DB;
+	const params = args || {};
+
+	switch (name) {
+		case 'search_notes': {
+			const q = String(params.query || '').trim();
+			if (!q) return { notes: [] };
+			const limit = Math.min(Math.max(parseInt(params.limit, 10) || 10, 1), 30);
+			const includeArchived = Boolean(params.include_archived);
+			let results = [];
+			try {
+				const escaped = q.replace(/"/g, '""');
+				const archFilter = includeArchived ? '' : 'AND n.is_archived = 0';
+				const ftsRes = await db.prepare(`
+					SELECT n.id, n.content, n.files, n.created_at, n.updated_at, n.is_pinned, n.is_favorited, n.is_archived
+					FROM notes n
+					JOIN notes_fts fts ON n.id = fts.rowid
+					WHERE notes_fts MATCH ? ${archFilter}
+					ORDER BY rank
+					LIMIT ?
+				`).bind(`"${escaped}"*`, limit).all();
+				results = ftsRes.results || [];
+			} catch {
+				results = [];
+			}
+			if (results.length === 0) {
+				const archFilter = includeArchived ? '' : 'AND is_archived = 0';
+				const likeRes = await db.prepare(`
+					SELECT id, content, files, created_at, updated_at, is_pinned, is_favorited, is_archived
+					FROM notes
+					WHERE content LIKE ? ${archFilter}
+					ORDER BY is_pinned DESC, updated_at DESC
+					LIMIT ?
+				`).bind(`%${q}%`, limit).all();
+				results = likeRes.results || [];
+			}
+			return { count: results.length, notes: results };
+		}
+
+		case 'list_notes': {
+			const page = Math.max(parseInt(params.page, 10) || 1, 1);
+			const limit = Math.min(Math.max(parseInt(params.limit, 10) || 10, 1), 30);
+			const offset = (page - 1) * limit;
+			const where = [params.archived ? 'n.is_archived = 1' : 'n.is_archived = 0'];
+			const bindings = [];
+			let join = '';
+			if (params.favorites_only) where.push('n.is_favorited = 1');
+			if (params.tag) {
+				join = 'JOIN note_tags nt ON n.id = nt.note_id JOIN tags t ON nt.tag_id = t.id';
+				where.push('t.name = ?');
+				bindings.push(String(params.tag).replace(/^#/, ''));
+			}
+			bindings.push(limit, offset);
+			const res = await db.prepare(`
+				SELECT n.id, n.content, n.files, n.created_at, n.updated_at, n.is_pinned, n.is_favorited, n.is_archived
+				FROM notes n
+				${join}
+				WHERE ${where.join(' AND ')}
+				ORDER BY n.is_pinned DESC, n.updated_at DESC
+				LIMIT ? OFFSET ?
+			`).bind(...bindings).all();
+			return { page, count: (res.results || []).length, notes: res.results || [] };
+		}
+
+		case 'get_note': {
+			const id = parseInt(params.id, 10);
+			if (isNaN(id)) throw new Error('Invalid note id');
+			const note = await db.prepare('SELECT * FROM notes WHERE id = ?').bind(id).first();
+			if (!note) throw new Error(`Note #${id} not found`);
+			return note;
+		}
+
+		case 'create_note': {
+			const content = String(params.content || '');
+			if (!content.trim()) throw new Error('content is required');
+			const now = Date.now();
+			const picUrls = extractImageUrls(content);
+			const pinned = params.pinned ? 1 : 0;
+			const favorited = params.favorited ? 1 : 0;
+			const { id: noteId } = await db.prepare(
+				"INSERT INTO notes (content, files, is_pinned, is_favorited, created_at, updated_at, pics) VALUES (?, '[]', ?, ?, ?, ?, ?) RETURNING id"
+			).bind(content, pinned, favorited, now, now, picUrls).first();
+			await processNoteTags(db, noteId, content);
+			const created = await db.prepare('SELECT * FROM notes WHERE id = ?').bind(noteId).first();
+			return created;
+		}
+
+		case 'update_note': {
+			const id = parseInt(params.id, 10);
+			if (isNaN(id)) throw new Error('Invalid note id');
+			const existing = await db.prepare('SELECT * FROM notes WHERE id = ?').bind(id).first();
+			if (!existing) throw new Error(`Note #${id} not found`);
+
+			const nextContent = params.content !== undefined ? String(params.content) : existing.content;
+			const nextPinned = params.is_pinned !== undefined ? (params.is_pinned ? 1 : 0) : existing.is_pinned;
+			const nextFav = params.is_favorited !== undefined ? (params.is_favorited ? 1 : 0) : existing.is_favorited;
+			const nextArch = params.is_archived !== undefined ? (params.is_archived ? 1 : 0) : existing.is_archived;
+			const nextPics = params.content !== undefined ? extractImageUrls(nextContent) : existing.pics;
+			const now = Date.now();
+
+			await db.prepare(
+				'UPDATE notes SET content = ?, is_pinned = ?, is_favorited = ?, is_archived = ?, pics = ?, updated_at = ? WHERE id = ?'
+			).bind(nextContent, nextPinned, nextFav, nextArch, nextPics, now, id).run();
+
+			if (params.content !== undefined) {
+				await processNoteTags(db, id, nextContent);
+			}
+			return await db.prepare('SELECT * FROM notes WHERE id = ?').bind(id).first();
+		}
+
+		case 'list_tags': {
+			const res = await db.prepare(`
+				SELECT t.name, COUNT(nt.note_id) AS count
+				FROM tags t
+				LEFT JOIN note_tags nt ON t.id = nt.tag_id
+				GROUP BY t.id, t.name
+				HAVING count > 0
+				ORDER BY count DESC, t.name ASC
+			`).all();
+			return { tags: res.results || [] };
+		}
+
+		default:
+			throw new Error(`Unknown tool: ${name}`);
+	}
+}
+
+async function handleSingleMcpRpc(msg, env) {
+	const id = msg?.id !== undefined ? msg.id : null;
+	const method = msg?.method;
+
+	if (!method || msg.jsonrpc !== '2.0') {
+		return { jsonrpc: '2.0', id, error: { code: -32600, message: 'Invalid Request' } };
+	}
+
+	if (method === 'notifications/initialized' || method.startsWith('notifications/')) {
+		return null;
+	}
+
+	try {
+		switch (method) {
+			case 'initialize':
+				return {
+					jsonrpc: '2.0',
+					id,
+					result: {
+						protocolVersion: '2024-11-05',
+						capabilities: { tools: { listChanged: false } },
+						serverInfo: { name: 'memos-worker', version: '2.1.0' },
+					},
+				};
+			case 'ping':
+				return { jsonrpc: '2.0', id, result: {} };
+			case 'tools/list':
+				return { jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } };
+			case 'tools/call': {
+				const toolName = msg.params?.name;
+				const toolArgs = msg.params?.arguments || {};
+				try {
+					const data = await executeMcpTool(toolName, toolArgs, env);
+					return {
+						jsonrpc: '2.0',
+						id,
+						result: {
+							content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+						},
+					};
+				} catch (toolErr) {
+					return {
+						jsonrpc: '2.0',
+						id,
+						result: {
+							isError: true,
+							content: [{ type: 'text', text: toolErr.message }],
+						},
+					};
+				}
+			}
+			default:
+				return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
+		}
+	} catch (err) {
+		return { jsonrpc: '2.0', id, error: { code: -32603, message: err.message } };
+	}
+}
+
+async function handleMcpRequest(request, env) {
+	if (request.method === 'OPTIONS') {
+		return new Response(null, { status: 204, headers: mcpCorsHeaders() });
+	}
+
+	const authed = await isMcpAuthenticated(request, env);
+	if (!authed) {
+		const headers = new Headers(mcpCorsHeaders());
+		headers.set('WWW-Authenticate', 'Bearer realm="memos-worker-mcp"');
+		headers.set('Content-Type', 'application/json');
+		return new Response(JSON.stringify({ error: 'Unauthorized: Missing or invalid MCP Bearer token' }), {
+			status: 401,
+			headers,
+		});
+	}
+
+	if (request.method === 'GET') {
+		return mcpJsonResponse({
+			name: 'memos-worker',
+			version: '2.1.0',
+			protocolVersion: '2024-11-05',
+			status: 'ready',
+			tools: MCP_TOOLS.map((t) => t.name),
+		});
+	}
+
+	if (request.method !== 'POST') {
+		return new Response('Method Not Allowed', { status: 405, headers: mcpCorsHeaders() });
+	}
+
+	try {
+		const body = await request.json();
+		if (Array.isArray(body)) {
+			const replies = [];
+			for (const item of body) {
+				const res = await handleSingleMcpRpc(item, env);
+				if (res !== null) replies.push(res);
+			}
+			if (replies.length === 0) {
+				return new Response(null, { status: 202, headers: mcpCorsHeaders() });
+			}
+			return mcpJsonResponse(replies);
+		}
+
+		const reply = await handleSingleMcpRpc(body, env);
+		if (reply === null) {
+			return new Response(null, { status: 202, headers: mcpCorsHeaders() });
+		}
+		return mcpJsonResponse(reply);
+	} catch (e) {
+		return mcpJsonResponse({
+			jsonrpc: '2.0',
+			id: null,
+			error: { code: -32700, message: 'Parse error: ' + e.message },
+		}, 400);
+	}
 }

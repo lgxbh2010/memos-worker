@@ -5,6 +5,7 @@ import {
   FileCode2,
   Hash,
   ImagePlus,
+  LayoutTemplate,
   Loader2,
   Paperclip,
   X,
@@ -16,10 +17,39 @@ import { MarkdownBody } from './MarkdownBody';
 
 const DRAFT_KEY = 'memos-v2-draft';
 
+const NOTE_TEMPLATES: Array<{ label: string; desc: string; body: string }> = [
+  {
+    label: '服务器 / VPS 凭据',
+    desc: 'IP · 账号 · 密码 · 端口',
+    body: '服务器名称\nIP Address: \nUsername: root\nRoot Password: \nSSH Port: 22\n#服务器',
+  },
+  {
+    label: 'API / 账号密钥',
+    desc: '网址 · 账号 · Key',
+    body: '服务名称\n网址：https://\n账号：\nAPI Key：\n#凭据',
+  },
+  {
+    label: '网页书签收藏',
+    desc: '链接 + 用途简述',
+    body: 'https://\n一句话说明用途与亮点\n#书签',
+  },
+  {
+    label: '软件 / 工具归档',
+    desc: '名称 · 版本 · 说明',
+    body: '工具名称与版本\n用途说明：\n#工具',
+  },
+  {
+    label: '每日复盘 / 灵感',
+    desc: '结构化记录与待办',
+    body: '## 今日思考\n- \n\n- [ ] 下一步行动\n#灵感',
+  },
+];
+
 interface JournalComposerProps {
   tags: TagInfo[];
   settings: UserSettings | null;
   focusTrigger: number;
+  incomingText?: { id: number; text: string } | null;
   onNoteCreated: (note: Note) => void;
   onNotify: (msg: string, kind?: 'info' | 'error') => void;
 }
@@ -28,15 +58,18 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
   tags,
   settings,
   focusTrigger,
+  incomingText,
   onNoteCreated,
   onNotify,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const tplWrapRef = useRef<HTMLDivElement>(null);
 
   const [content, setContent] = useState(() => localStorage.getItem(DRAFT_KEY) || '');
   const [previewMode, setPreviewMode] = useState(false);
+  const [tplOpen, setTplOpen] = useState(false);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -51,6 +84,24 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
       window.setTimeout(() => textareaRef.current?.focus(), 30);
     }
   }, [focusTrigger]);
+
+  useEffect(() => {
+    if (!incomingText?.text) return;
+    setPreviewMode(false);
+    setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${incomingText.text}` : incomingText.text));
+    window.setTimeout(() => textareaRef.current?.focus(), 60);
+  }, [incomingText]);
+
+  useEffect(() => {
+    if (!tplOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (tplWrapRef.current && !tplWrapRef.current.contains(e.target as Node)) {
+        setTplOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [tplOpen]);
 
   useEffect(() => {
     if (content) {
@@ -351,6 +402,36 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
             >
               <Paperclip size={15} strokeWidth={1.7} />
             </button>
+            <div style={{ position: 'relative' }} ref={tplWrapRef}>
+              <button
+                type="button"
+                className={`icon-btn ${tplOpen ? 'active' : ''}`}
+                title="插入常用模板"
+                onClick={() => setTplOpen((v) => !v)}
+              >
+                <LayoutTemplate size={15} strokeWidth={1.7} />
+              </button>
+              {tplOpen && (
+                <div className="template-popover" role="menu" aria-label="速记模板">
+                  {NOTE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      className="template-item"
+                      onClick={() => {
+                        setPreviewMode(false);
+                        setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${tpl.body}` : tpl.body));
+                        setTplOpen(false);
+                        window.setTimeout(() => textareaRef.current?.focus(), 30);
+                      }}
+                    >
+                      <span className="template-item-title">{tpl.label}</span>
+                      <span className="template-item-desc">{tpl.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <input
               ref={imageInputRef}
               type="file"

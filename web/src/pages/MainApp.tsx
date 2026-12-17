@@ -75,6 +75,7 @@ export const MainApp: React.FC = () => {
 
   const [readerState, setReaderState] = useState<{ noteId: number; edit: boolean } | null>(null);
   const [composerFocusTick, setComposerFocusTick] = useState(0);
+  const [incomingClip, setIncomingClip] = useState<{ id: number; text: string } | null>(null);
   const [walkNoteId, setWalkNoteId] = useState<number | null>(null);
 
   const [stats, setStats] = useState<Stats | null>(null);
@@ -109,6 +110,35 @@ export const MainApp: React.FC = () => {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (authState !== 'authed') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('clip') !== '1') return;
+
+    const clipUrl = (params.get('url') || '').trim();
+    const clipTitle = (params.get('title') || '').trim();
+    const clipText = (params.get('text') || '').trim();
+
+    const parts: string[] = [];
+    if (clipUrl) parts.push(clipUrl);
+    if (clipTitle) parts.push(clipTitle);
+    if (clipText) {
+      const quoted = clipText
+        .split('\n')
+        .map((l) => `> ${l}`)
+        .join('\n');
+      parts.push(quoted);
+    }
+    parts.push('#剪藏');
+
+    setActiveView('all');
+    setActiveTag(null);
+    setActiveKind('all');
+    setIncomingClip({ id: Date.now(), text: parts.join('\n\n') });
+    window.history.replaceState({}, document.title, window.location.pathname);
+    notify('已载入网页剪藏内容，确认后按 ⌘↵ 存入');
+  }, [authState, notify]);
 
   const handleSelectAtmosphere = useCallback((id: AtmosphereId) => {
     const res = applyAtmosphere(id);
@@ -512,6 +542,7 @@ export const MainApp: React.FC = () => {
                   tags={tags}
                   settings={settings}
                   focusTrigger={composerFocusTick}
+                  incomingText={incomingClip}
                   onNoteCreated={handleNoteCreated}
                   onNotify={notify}
                 />
@@ -793,6 +824,7 @@ export const MainApp: React.FC = () => {
         onChangeAtmosphere={handleSelectAtmosphere}
         onChangeFontStyle={handleChangeFontStyle}
         onClose={() => setSettingsOpen(false)}
+        onNotify={notify}
         onSave={async (next) => {
           await api.saveSettings(next);
           setSettings(next);

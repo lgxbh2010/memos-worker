@@ -9,7 +9,8 @@ routes = [
 [assets]
 directory = "./src/public"
 run_worker_first = [
-	"/api/*"
+	"/api/*",
+	"/mcp"
 ]
 
 [[d1_databases]]
