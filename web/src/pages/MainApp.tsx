@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Calendar,
   Check,
+  ChevronDown,
   Compass,
   Hash,
   Layers,
@@ -8,40 +10,52 @@ import {
   List,
   RefreshCw,
 } from 'lucide-react';
-import type { Note, Stats, TagInfo, UserSettings } from '../types/memo';
+import type { Note, Stats, TagInfo, TimelineData, UserSettings } from '../types/memo';
 import { api, UnauthorizedError } from '../lib/api';
 import {
   applyAtmosphere,
+  applyDensityMode,
   applyFontStyle,
   cycleFontStyle,
   getAtmosphere,
+  getDensityMode,
   getFontStyle,
   getLastLightAtmosphere,
   type AtmosphereId,
+  type DensityMode,
   type FontStyle,
   type ResolvedTheme,
 } from '../lib/theme';
 import { extractPreviewSnippet } from '../lib/markdown';
 import { classifyNote, KIND_LABELS, type NoteCardKind } from '../lib/noteClassifier';
 import { formatCardTime } from '../lib/time';
-import { LoginView } from '../components/LoginView';
-import { TopNavbar, type NavView } from '../components/TopNavbar';
-import { JournalComposer } from '../components/JournalComposer';
-import { JournalCard } from '../components/JournalCard';
-import { JournalListRow } from '../components/JournalListRow';
-import { ReaderSheetModal } from '../components/ReaderSheetModal';
-import { CommandPalette } from '../components/CommandPalette';
 import { AttachmentsView } from '../components/AttachmentsView';
+import { CommandPalette } from '../components/CommandPalette';
+import { JournalCard } from '../components/JournalCard';
+import { JournalComposer } from '../components/JournalComposer';
+import { JournalListRow } from '../components/JournalListRow';
 import { Lightbox } from '../components/Lightbox';
-import { ShareModal } from '../components/ShareModal';
+import { LoginView } from '../components/LoginView';
+import { ReaderSheetModal } from '../components/ReaderSheetModal';
 import { SettingsModal } from '../components/SettingsModal';
+import { ShareModal } from '../components/ShareModal';
 import { ToastStack, type ToastItem } from '../components/Toast';
+import { TopNavbar, type NavView } from '../components/TopNavbar';
 
 const KIND_ORDER: NoteCardKind[] = ['bookmark', 'vault', 'file', 'article', 'quote', 'note'];
 const VIEW_MODE_KEY = 'memos-view-mode-v8';
 
+interface ActiveMonthFilter {
+  year: number;
+  month: number;
+  startMs: number;
+  endMs: number;
+  label: string;
+}
+
 function estimateCardWeight(note: Note): number {
   const c = classifyNote(note);
+  if (c.isEncrypted) return 185;
   if (c.kind === 'vault') return 145 + c.fields.length * 40;
   if (c.kind === 'bookmark') return 160 + (c.description ? 32 : 0) + c.fields.length * 36;
   if (c.kind === 'file') return 138 + c.files.length * 60;
@@ -56,6 +70,7 @@ function estimateCardWeight(note: Note): number {
 export const MainApp: React.FC = () => {
   const [authState, setAuthState] = useState<'checking' | 'authed' | 'unauthed'>('checking');
   const [notes, setNotes] = useState<Note[]>([]);
+  const [extraReaderNote, setExtraReaderNote] = useState<Note | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loadingNotes, setLoadingNotes] = useState(false);
@@ -63,6 +78,10 @@ export const MainApp: React.FC = () => {
   const [activeView, setActiveView] = useState<NavView>('all');
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [activeKind, setActiveKind] = useState<NoteCardKind | 'all'>('all');
+  const [activeMonth, setActiveMonth] = useState<ActiveMonthFilter | null>(null);
+  const [timeline, setTimeline] = useState<TimelineData>({});
+  const [timelineOpen, setTimelineOpen] = useState(false);
+
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
 
@@ -75,6 +94,7 @@ export const MainApp: React.FC = () => {
 
   const [readerState, setReaderState] = useState<{ noteId: number; edit: boolean } | null>(null);
   const [composerFocusTick, setComposerFocusTick] = useState(0);
+  const [vaultFocusTick, setVaultFocusTick] = useState(0);
   const [incomingClip, setIncomingClip] = useState<{ id: number; text: string } | null>(null);
   const [walkNoteId, setWalkNoteId] = useState<number | null>(null);
 
@@ -85,6 +105,7 @@ export const MainApp: React.FC = () => {
   const [atmosphere, setAtmosphere] = useState<AtmosphereId>(() => getAtmosphere());
   const resolvedTheme: ResolvedTheme = atmosphere === 'midnight' ? 'dark' : 'light';
   const [fontStyle, setFontStyle] = useState<FontStyle>(() => getFontStyle());
+  const [density, setDensity] = useState<DensityMode>(() => applyDensityMode(getDensityMode()));
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -96,6 +117,7 @@ export const MainApp: React.FC = () => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const toastSeq = useRef(1);
+  const timelineWrapRef = useRef<HTMLDivElement>(null);
 
   const notify = useCallback((message: string, kind: 'info' | 'error' = 'info') => {
     const id = toastSeq.current++;
@@ -110,6 +132,17 @@ export const MainApp: React.FC = () => {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (!timelineOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (timelineWrapRef.current && !timelineWrapRef.current.contains(e.target as Node)) {
+        setTimelineOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [timelineOpen]);
 
   useEffect(() => {
     if (authState !== 'authed') return;
@@ -135,6 +168,7 @@ export const MainApp: React.FC = () => {
     setActiveView('all');
     setActiveTag(null);
     setActiveKind('all');
+    setActiveMonth(null);
     setIncomingClip({ id: Date.now(), text: parts.join('\n\n') });
     window.history.replaceState({}, document.title, window.location.pathname);
     notify('已载入网页剪藏内容，确认后按 ⌘↵ 存入');
@@ -150,6 +184,10 @@ export const MainApp: React.FC = () => {
       atmosphere === 'midnight' ? getLastLightAtmosphere() : 'midnight';
     handleSelectAtmosphere(next);
   }, [atmosphere, handleSelectAtmosphere]);
+
+  const handleChangeDensity = useCallback((next: DensityMode) => {
+    setDensity(applyDensityMode(next));
+  }, []);
 
   const handleChangeViewMode = useCallback((mode: 'gallery' | 'list') => {
     localStorage.setItem(VIEW_MODE_KEY, mode);
@@ -170,10 +208,9 @@ export const MainApp: React.FC = () => {
       setSearchQuery(null);
       return;
     }
-    if (trimmed.length < 2) return;
     const t = window.setTimeout(() => {
       setSearchQuery(trimmed);
-    }, 220);
+    }, 200);
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
@@ -190,16 +227,26 @@ export const MainApp: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authState]);
 
+  const currentTz = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai';
+    } catch {
+      return 'Asia/Shanghai';
+    }
+  }, []);
+
   const loadMetadata = useCallback(async () => {
     try {
-      const [s, t, cfg] = await Promise.all([
+      const [s, t, cfg, tl] = await Promise.all([
         api.getStats(),
         api.getTags(),
         api.getSettings(),
+        api.getTimeline(currentTz).catch(() => ({})),
       ]);
       setStats(s);
       setTags(t);
       setSettings(cfg);
+      setTimeline(tl);
       setAuthState('authed');
       return true;
     } catch (err) {
@@ -210,7 +257,7 @@ export const MainApp: React.FC = () => {
       notify(err instanceof Error ? err.message : '初始化数据失败', 'error');
       return false;
     }
-  }, [notify]);
+  }, [notify, currentTz]);
 
   const loadNotes = useCallback(
     async (targetPage: number, append: boolean) => {
@@ -222,11 +269,16 @@ export const MainApp: React.FC = () => {
               q: searchQuery,
               page: targetPage,
               tag: activeTag,
+              startTimestamp: activeMonth?.startMs ?? null,
+              endTimestamp: activeMonth?.endMs ?? null,
               favorites: activeView === 'favorites',
+              archived: activeView === 'archived',
             })
           : await api.getNotes({
               page: targetPage,
               tag: activeTag,
+              startTimestamp: activeMonth?.startMs ?? null,
+              endTimestamp: activeMonth?.endMs ?? null,
               favorites: activeView === 'favorites',
               archived: activeView === 'archived',
             });
@@ -244,7 +296,7 @@ export const MainApp: React.FC = () => {
         setLoadingNotes(false);
       }
     },
-    [activeView, activeTag, searchQuery, notify]
+    [activeView, activeTag, activeMonth, searchQuery, notify]
   );
 
   useEffect(() => {
@@ -255,17 +307,73 @@ export const MainApp: React.FC = () => {
     if (authState === 'authed' && activeView !== 'attachments') {
       void loadNotes(1, false);
     }
-  }, [authState, activeView, activeTag, searchQuery, loadNotes]);
+  }, [authState, activeView, activeTag, activeMonth, searchQuery, loadNotes]);
 
   const refreshSidebarStats = useCallback(async () => {
     try {
-      const [s, t] = await Promise.all([api.getStats(), api.getTags()]);
+      const [s, t, tl] = await Promise.all([
+        api.getStats(),
+        api.getTags(),
+        api.getTimeline(currentTz).catch(() => ({})),
+      ]);
       setStats(s);
       setTags(t);
+      setTimeline(tl);
     } catch {
       // ignore
     }
-  }, []);
+  }, [currentTz]);
+
+  const timelineYears = useMemo(() => {
+    return Object.entries(timeline)
+      .map(([yStr, yObj]) => ({
+        year: Number(yStr),
+        count: yObj.count,
+        months: Object.entries(yObj.months || {})
+          .map(([mStr, mObj]) => ({
+            month: Number(mStr),
+            count: mObj.count,
+          }))
+          .sort((a, b) => b.month - a.month),
+      }))
+      .filter((y) => !isNaN(y.year) && y.months.length > 0)
+      .sort((a, b) => b.year - a.year);
+  }, [timeline]);
+
+  const handleSelectMonth = (year: number, month: number) => {
+    if (activeMonth && activeMonth.year === year && activeMonth.month === month) {
+      setActiveMonth(null);
+    } else {
+      const startMs = new Date(year, month - 1, 1, 0, 0, 0, 0).getTime();
+      const endMs = new Date(year, month, 1, 0, 0, 0, 0).getTime();
+      setActiveMonth({
+        year,
+        month,
+        startMs,
+        endMs,
+        label: `${year} 年 ${month} 月`,
+      });
+    }
+    setTimelineOpen(false);
+  };
+
+  const handleOpenNoteById = useCallback(
+    async (noteId: number) => {
+      const local = notes.find((n) => n.id === noteId);
+      if (local) {
+        setReaderState({ noteId: local.id, edit: false });
+        return;
+      }
+      try {
+        const fetched = await api.getNote(noteId);
+        setExtraReaderNote(fetched);
+        setReaderState({ noteId: fetched.id, edit: false });
+      } catch (err) {
+        notify(err instanceof Error ? err.message : '未找到该原笔记', 'error');
+      }
+    },
+    [notes, notify]
+  );
 
   const pickRandomWalk = useCallback(
     (excludeId?: number | null) => {
@@ -344,7 +452,9 @@ export const MainApp: React.FC = () => {
 
   const handleNoteUpdated = useCallback(
     (updated: Note) => {
+      setExtraReaderNote((cur) => (cur?.id === updated.id ? updated : cur));
       setNotes((prev) => {
+        if (!prev.some((n) => n.id === updated.id)) return prev;
         const replaced = prev.map((n) => (n.id === updated.id ? updated : n));
         return [...replaced].sort((a, b) => {
           const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
@@ -360,33 +470,26 @@ export const MainApp: React.FC = () => {
   const handleNoteDeleted = useCallback(
     (id: number) => {
       setNotes((prev) => prev.filter((n) => n.id !== id));
+      setExtraReaderNote((cur) => (cur?.id === id ? null : cur));
       setReaderState((cur) => (cur?.noteId === id ? null : cur));
       void refreshSidebarStats();
     },
     [refreshSidebarStats]
   );
 
-  const searchedNotes = useMemo(() => {
-    if (searchInput.trim().length === 1) {
-      const q = searchInput.trim().toLowerCase();
-      return notes.filter((n) => n.content.toLowerCase().includes(q));
-    }
-    return notes;
-  }, [notes, searchInput]);
-
   const kindCounts = useMemo(() => {
     const counts: Partial<Record<NoteCardKind, number>> = {};
-    for (const n of searchedNotes) {
+    for (const n of notes) {
       const k = classifyNote(n).kind;
       counts[k] = (counts[k] || 0) + 1;
     }
     return counts;
-  }, [searchedNotes]);
+  }, [notes]);
 
   const visibleNotes = useMemo(() => {
-    if (activeKind === 'all') return searchedNotes;
-    return searchedNotes.filter((n) => classifyNote(n).kind === activeKind);
-  }, [searchedNotes, activeKind]);
+    if (activeKind === 'all') return notes;
+    return notes.filter((n) => classifyNote(n).kind === activeKind);
+  }, [notes, activeKind]);
 
   const effectiveCols: 1 | 2 | 3 =
     viewportWidth < 860 ? 1 : viewportWidth < 1280 ? 2 : 3;
@@ -406,16 +509,19 @@ export const MainApp: React.FC = () => {
     return cols;
   }, [visibleNotes, effectiveCols]);
 
-  const activeReaderNote = useMemo(
-    () => (readerState ? notes.find((n) => n.id === readerState.noteId) ?? null : null),
-    [notes, readerState]
-  );
+  const activeReaderNote = useMemo(() => {
+    if (!readerState) return null;
+    return (
+      notes.find((n) => n.id === readerState.noteId) ??
+      (extraReaderNote?.id === readerState.noteId ? extraReaderNote : null)
+    );
+  }, [notes, extraReaderNote, readerState]);
 
   if (authState === 'checking') {
     return (
       <div className="auth-screen">
         <div className="ambient-backdrop" aria-hidden="true" />
-        <div style={{ position: 'relative', zIndex: 1, color: 'var(--ink-muted)', fontSize: 13.5 }}>
+        <div style={{ position: 'relative', zIndex: 1, color: 'var(--ink-muted)', fontSize: 14 }}>
           正在开启书房大画廊…
         </div>
       </div>
@@ -440,6 +546,7 @@ export const MainApp: React.FC = () => {
       key={note.id}
       note={note}
       settings={settings}
+      highlightQuery={searchQuery}
       mergeMode={mergeMode}
       mergeSelected={mergeIds.includes(note.id)}
       onToggleMergeSelect={handleToggleMergeSelect}
@@ -478,6 +585,7 @@ export const MainApp: React.FC = () => {
         onClearFilters={() => {
           setActiveTag(null);
           setActiveKind('all');
+          setActiveMonth(null);
         }}
         stats={stats}
         settings={settings}
@@ -505,12 +613,13 @@ export const MainApp: React.FC = () => {
               onImageClick={(src, all) =>
                 setLightbox({ images: all, index: Math.max(0, all.indexOf(src)) })
               }
+              onOpenNoteById={(id) => void handleOpenNoteById(id)}
               onNotify={notify}
             />
           </div>
         ) : (
           <>
-            {(activeTag || searchQuery) && (
+            {(activeTag || activeMonth || searchQuery) && (
               <div className="stage-filter-bar">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   {activeTag && (
@@ -519,14 +628,21 @@ export const MainApp: React.FC = () => {
                       <span>{activeTag}</span>
                     </span>
                   )}
+                  {activeMonth && (
+                    <span className="filter-tag-badge">
+                      <Calendar size={13} />
+                      <span>{activeMonth.label}</span>
+                    </span>
+                  )}
                   {searchQuery && <span>正在检索「{searchQuery}」</span>}
                 </div>
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ height: 26, padding: '0 8px', fontSize: 12.5 }}
+                  style={{ height: 26, padding: '0 8px', fontSize: 13 }}
                   onClick={() => {
                     setActiveTag(null);
+                    setActiveMonth(null);
                     setSearchInput('');
                     setSearchQuery(null);
                   }}
@@ -536,12 +652,13 @@ export const MainApp: React.FC = () => {
               </div>
             )}
 
-            {activeView === 'all' && !activeTag && !searchQuery && (
+            {activeView === 'all' && !activeTag && !activeMonth && !searchQuery && (
               <div className="hero-ribbon">
                 <JournalComposer
                   tags={tags}
                   settings={settings}
                   focusTrigger={composerFocusTick}
+                  vaultTrigger={vaultFocusTick}
                   incomingText={incomingClip}
                   onNoteCreated={handleNoteCreated}
                   onNotify={notify}
@@ -551,16 +668,16 @@ export const MainApp: React.FC = () => {
                   <section className="walk-ribbon-card" aria-label="随机漫步">
                     <div className="walk-ribbon-head">
                       <span className="walk-badge">
-                        <Compass size={12} />
+                        <Compass size={13} />
                         <span>随机漫步 · 旧日重逢</span>
                       </span>
                       <button
                         type="button"
                         className="btn btn-ghost"
-                        style={{ height: 26, padding: '0 9px', fontSize: 12 }}
+                        style={{ height: 26, padding: '0 9px', fontSize: 13 }}
                         onClick={() => pickRandomWalk(walkNote.id)}
                       >
-                        <RefreshCw size={12} />
+                        <RefreshCw size={12.5} />
                         <span>换一篇</span>
                       </button>
                     </div>
@@ -589,7 +706,7 @@ export const MainApp: React.FC = () => {
 
             <div className="gallery-toolbar">
               <div className="toolbar-left">
-                {searchedNotes.length > 0 && (
+                {notes.length > 0 && (
                   <>
                     <button
                       type="button"
@@ -597,7 +714,7 @@ export const MainApp: React.FC = () => {
                       onClick={() => setActiveKind('all')}
                     >
                       <span>全部</span>
-                      <span className="kind-chip-num tabular">{searchedNotes.length}</span>
+                      <span className="kind-chip-num tabular">{notes.length}</span>
                     </button>
                     {KIND_ORDER.filter((k) => (kindCounts[k] || 0) > 0).map((k) => (
                       <button
@@ -622,13 +739,67 @@ export const MainApp: React.FC = () => {
                       className={`tag-pill-btn ${activeTag === tag.name ? 'active' : ''}`}
                       onClick={() => setActiveTag(activeTag === tag.name ? null : tag.name)}
                     >
-                      <Hash size={11} />
+                      <Hash size={12} />
                       <span>{tag.name}</span>
                     </button>
                   ))}
               </div>
 
               <div className="toolbar-right">
+                {timelineYears.length > 0 && (
+                  <div className="timeline-popover-wrap" ref={timelineWrapRef}>
+                    <button
+                      type="button"
+                      className={`btn ${activeMonth ? 'btn-primary' : ''}`}
+                      onClick={() => setTimelineOpen((v) => !v)}
+                      title="按年月归档筛选"
+                    >
+                      <Calendar size={13.5} />
+                      <span>{activeMonth ? activeMonth.label : '时间归档'}</span>
+                      <ChevronDown size={13} />
+                    </button>
+
+                    {timelineOpen && (
+                      <div className="timeline-popover" role="menu" aria-label="时间归档选择">
+                        <button
+                          type="button"
+                          className={`timeline-month-btn ${!activeMonth ? 'active' : ''}`}
+                          onClick={() => {
+                            setActiveMonth(null);
+                            setTimelineOpen(false);
+                          }}
+                        >
+                          <span>全部时间</span>
+                          {stats && <span className="tabular">{stats.memos} 篇</span>}
+                        </button>
+                        {timelineYears.map((yr) => (
+                          <div key={yr.year} className="timeline-year-group">
+                            <div className="timeline-year-label tabular">
+                              <span>{yr.year} 年</span>
+                              <span>{yr.count} 篇</span>
+                            </div>
+                            {yr.months.map((m) => {
+                              const isSel =
+                                activeMonth?.year === yr.year && activeMonth?.month === m.month;
+                              return (
+                                <button
+                                  key={`${yr.year}-${m.month}`}
+                                  type="button"
+                                  className={`timeline-month-btn ${isSel ? 'active' : ''}`}
+                                  onClick={() => handleSelectMonth(yr.year, m.month)}
+                                >
+                                  <span>{m.month} 月</span>
+                                  <span className="tabular">{m.count} 篇</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="view-mode-switch" role="tablist" aria-label="视图切换">
                   <button
                     type="button"
@@ -687,7 +858,7 @@ export const MainApp: React.FC = () => {
             ) : visibleNotes.length === 0 ? (
               <div className="empty-state">
                 <p>
-                  {searchInput || activeTag || activeKind !== 'all'
+                  {searchInput || activeTag || activeMonth || activeKind !== 'all'
                     ? '没有找到符合条件的记录'
                     : activeView === 'favorites'
                     ? '暂无珍藏卡片'
@@ -702,6 +873,7 @@ export const MainApp: React.FC = () => {
                   <JournalListRow
                     key={note.id}
                     note={note}
+                    highlightQuery={searchQuery}
                     mergeMode={mergeMode}
                     mergeSelected={mergeIds.includes(note.id)}
                     onToggleMergeSelect={handleToggleMergeSelect}
@@ -768,6 +940,7 @@ export const MainApp: React.FC = () => {
       <ReaderSheetModal
         note={activeReaderNote}
         initialEdit={Boolean(readerState?.edit)}
+        highlightQuery={searchQuery}
         tags={tags}
         settings={settings}
         onClose={() => setReaderState(null)}
@@ -788,15 +961,35 @@ export const MainApp: React.FC = () => {
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
         localNotes={notes}
+        tags={tags}
         resolvedTheme={resolvedTheme}
         onToggleTheme={handleToggleTheme}
         onFocusComposer={() => {
           setActiveView('all');
           setActiveTag(null);
           setActiveKind('all');
+          setActiveMonth(null);
           setSearchInput('');
           setSearchQuery(null);
           setComposerFocusTick((n) => n + 1);
+        }}
+        onFocusVaultComposer={() => {
+          setActiveView('all');
+          setActiveTag(null);
+          setActiveKind('all');
+          setActiveMonth(null);
+          setSearchInput('');
+          setSearchQuery(null);
+          setVaultFocusTick((n) => n + 1);
+        }}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onSelectKindFilter={(k) => {
+          setActiveView('all');
+          setActiveKind(k);
+        }}
+        onSelectTagFilter={(tag) => {
+          setActiveView('all');
+          setActiveTag(tag);
         }}
         onApplySearchQuery={(q) => {
           setActiveView('all');
@@ -820,9 +1013,15 @@ export const MainApp: React.FC = () => {
         open={settingsOpen}
         settings={settings}
         atmosphere={atmosphere}
+        density={density}
         fontStyle={fontStyle}
         onChangeAtmosphere={handleSelectAtmosphere}
+        onChangeDensity={handleChangeDensity}
         onChangeFontStyle={handleChangeFontStyle}
+        onBackupImported={() => {
+          void loadNotes(1, false);
+          void refreshSidebarStats();
+        }}
         onClose={() => setSettingsOpen(false)}
         onNotify={notify}
         onSave={async (next) => {

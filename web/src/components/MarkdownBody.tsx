@@ -4,6 +4,7 @@ import { renderMarkdown } from '../lib/markdown';
 interface MarkdownBodyProps {
   content: string;
   className?: string;
+  highlightQuery?: string | null;
   onTagClick?: (tag: string) => void;
   onToggleTask?: (taskIndex: number) => void;
   onImageClick?: (src: string, allImages: string[]) => void;
@@ -13,6 +14,7 @@ interface MarkdownBodyProps {
 export const MarkdownBody: React.FC<MarkdownBodyProps> = ({
   content,
   className = '',
+  highlightQuery,
   onTagClick,
   onToggleTask,
   onImageClick,
@@ -20,7 +22,7 @@ export const MarkdownBody: React.FC<MarkdownBodyProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const html = useMemo(() => renderMarkdown(content), [content]);
+  const html = useMemo(() => renderMarkdown(content, highlightQuery), [content, highlightQuery]);
 
   const handleClick = async (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;

@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
-import { Lock } from 'lucide-react';
+import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
 
 interface LoginViewProps {
   title?: string;
   subtitle?: string;
+  badge?: string;
   onSuccess: () => void;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
-  title = 'Memos · 暖光手账',
-  subtitle = '登录后即可安静阅读、撰写随记与管理文档',
+  title = 'Memos',
+  subtitle = '私人知识画廊与端到端加密手账',
+  badge,
   onSuccess,
 }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,11 +42,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
   return (
     <div className="auth-screen">
       <div className="ambient-backdrop" aria-hidden="true" />
-      <form className="auth-card" onSubmit={handleSubmit}>
+      <form className="auth-card auth-card-v13" onSubmit={handleSubmit}>
         <div className="auth-header">
-          <div className="brand">
-            <span className="seal-dot" aria-hidden="true" />
+          <div className="brand auth-brand">
+            <span className="brand-mark" aria-hidden="true">
+              M
+            </span>
             <span>{title}</span>
+            {badge && <span className="auth-brand-badge">{badge}</span>}
           </div>
           <p className="auth-subtitle">{subtitle}</p>
         </div>
@@ -61,28 +67,48 @@ export const LoginView: React.FC<LoginViewProps> = ({
             autoFocus
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="输入用户名"
+            placeholder="输入管理员账号"
           />
         </div>
 
-        <div className="field">
-          <label htmlFor="auth-password">密码</label>
-          <input
-            id="auth-password"
-            name="password"
-            type="password"
-            className="input"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="输入密码"
-          />
+        <div className="field" style={{ marginBottom: 22 }}>
+          <label htmlFor="auth-password">访问密码</label>
+          <div className="auth-pwd-wrap">
+            <input
+              id="auth-password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              className="input auth-pwd-input"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="输入访问密码"
+            />
+            <button
+              type="button"
+              className="icon-btn auth-pwd-toggle"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? '隐藏密码' : '显示密码'}
+              title={showPassword ? '隐藏密码' : '显示密码'}
+            >
+              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
         </div>
 
-        <button type="submit" className="btn btn-primary" style={{ width: '100%', height: 38 }} disabled={loading}>
+        <button
+          type="submit"
+          className="btn btn-primary auth-submit-btn"
+          disabled={loading}
+        >
           <Lock size={14} />
-          <span>{loading ? '正在验证...' : '登录'}</span>
+          <span>{loading ? '正在验证身份…' : '解锁进入书房'}</span>
         </button>
+
+        <div className="auth-security-foot">
+          <ShieldCheck size={14} />
+          <span>支持 AES-256-GCM 本地加密与防爆破保护</span>
+        </div>
       </form>
     </div>
   );

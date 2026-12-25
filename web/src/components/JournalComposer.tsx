@@ -1,23 +1,36 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckSquare,
+  Eye,
+  EyeOff,
   Feather,
   FileCode2,
+  Globe,
   Hash,
   ImagePlus,
   LayoutTemplate,
   Loader2,
+  Lock,
   Paperclip,
   X,
 } from 'lucide-react';
 import type { Note, TagInfo, UserSettings } from '../types/memo';
 import { api } from '../lib/api';
+import { encryptVaultNote } from '../lib/cryptoVault';
 import { formatBytes } from '../lib/time';
 import { MarkdownBody } from './MarkdownBody';
 
 const DRAFT_KEY = 'memos-v2-draft';
+const FIRST_URL_RE = /https?:\/\/[^\s)<>\]"']+/i;
 
-const NOTE_TEMPLATES: Array<{ label: string; desc: string; body: string }> = [
+const NOTE_TEMPLATES: Array<{ label: string; desc: string; body: string; suggestVault?: boolean; vaultTitle?: string }> = [
+  {
+    label: '银行卡 / 金融账户',
+    desc: '卡号 · 有效期 · 安全码 · 密码（建议开启加密存入）',
+    body: '发卡行与卡种：\n卡号：\n有效期：\n安全码(CVV)：\n取款/支付密码：\n预留手机：\n#银行卡',
+    suggestVault: true,
+    vaultTitle: '银行卡私密档案',
+  },
   {
     label: '服务器 / VPS 凭据',
     desc: 'IP · 账号 · 密码 · 端口',
@@ -49,6 +62,7 @@ interface JournalComposerProps {
   tags: TagInfo[];
   settings: UserSettings | null;
   focusTrigger: number;
+  vaultTrigger?: number;
   incomingText?: { id: number; text: string } | null;
   onNoteCreated: (note: Note) => void;
   onNotify: (msg: string, kind?: 'info' | 'error') => void;
@@ -58,6 +72,7 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
   tags,
   settings,
   focusTrigger,
+  vaultTrigger = 0,
   incomingText,
   onNoteCreated,
   onNotify,
@@ -73,7 +88,13 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [unfurling, setUnfurling] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+
+  const [vaultMode, setVaultMode] = useState(false);
+  const [vaultTitle, setVaultTitle] = useState('');
+  const [vaultPassword, setVaultPassword] = useState('');
+  const [showVaultPwd, setShowVaultPwd] = useState(false);
 
   const [tagQuery, setTagQuery] = useState<{ query: string; start: number; end: number } | null>(null);
   const [tagCursor, setTagCursor] = useState(0);
@@ -84,6 +105,14 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
       window.setTimeout(() => textareaRef.current?.focus(), 30);
     }
   }, [focusTrigger]);
+
+  useEffect(() => {
+    if (vaultTrigger > 0) {
+      setPreviewMode(false);
+      setVaultMode(true);
+      window.setTimeout(() => textareaRef.current?.focus(), 30);
+    }
+  }, [vaultTrigger]);
 
   useEffect(() => {
     if (!incomingText?.text) return;
@@ -103,13 +132,18 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
     return () => document.removeEventListener('mousedown', onOutside);
   }, [tplOpen]);
 
+  // 开启加密模式时不将敏感草稿落盘到 localStorage
   useEffect(() => {
+    if (vaultMode) {
+      localStorage.removeItem(DRAFT_KEY);
+      return;
+    }
     if (content) {
       localStorage.setItem(DRAFT_KEY, content);
     } else {
       localStorage.removeItem(DRAFT_KEY);
     }
-  }, [content]);
+  }, [content, vaultMode]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -117,6 +151,17 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
     el.style.height = 'auto';
     el.style.height = `${Math.min(Math.max(el.scrollHeight, 74), 320)}px`;
   }, [content, previewMode]);
+
+  const detectedUrl = useMemo(() => {
+    const m = content.match(FIRST_URL_RE);
+    if (!m) return null;
+    try {
+      const u = new URL(m[0]);
+      return u.protocol === 'http:' || u.protocol === 'https:' ? m[0] : null;
+    } catch {
+      return null;
+    }
+  }, [content]);
 
   const filteredTags = useMemo(() => {
     if (!tagQuery) return [];
@@ -167,6 +212,31 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
       textareaRef.current?.focus();
       textareaRef.current?.setSelectionRange(nextPos, nextPos);
     });
+  };
+
+  const handleUnfurlDetectedUrl = async () => {
+    if (!detectedUrl || unfurling) return;
+    setUnfurling(true);
+    try {
+      const info = await api.unfurlUrl(detectedUrl);
+      const titleLine = info.title && info.title !== info.host ? info.title : info.host;
+      setContent((prev) => {
+        if (prev.includes(titleLine)) return prev;
+        const additions = [titleLine];
+        if (info.description && !prev.includes(info.description.slice(0, 24))) {
+          additions.push(info.description);
+        }
+        if (!/#[\p{L}\p{N}_-]+/u.test(prev)) {
+          additions.push('#书签');
+        }
+        return `${prev.trimEnd()}\n${additions.join('\n')}`;
+      });
+      onNotify(info.partial ? `已填入域名 ${info.host}` : `已抓取网页标题：${titleLine}`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : '抓取网页标题失败', 'error');
+    } finally {
+      setUnfurling(false);
+    }
   };
 
   const uploadSingleImage = async (file: File) => {
@@ -229,15 +299,41 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
       onNotify('写点什么再记下来吧', 'error');
       return;
     }
+
+    let finalContent = content;
+    if (vaultMode) {
+      if (!vaultPassword || vaultPassword.length < 4) {
+        onNotify('开启加密保险箱时，请设置至少 4 位独立解锁口令', 'error');
+        return;
+      }
+      try {
+        const extractedTags = Array.from(
+          content.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)
+        ).map((m) => m[1]);
+        finalContent = await encryptVaultNote({
+          title: vaultTitle.trim() || '私密加密档案',
+          plaintext: content,
+          password: vaultPassword,
+          tags: extractedTags.length > 0 ? extractedTags : ['保险箱'],
+        });
+      } catch (err) {
+        onNotify(err instanceof Error ? err.message : '本地加密失败', 'error');
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
-      const created = await api.createNote(content, newFiles);
+      const created = await api.createNote(finalContent, newFiles);
       onNoteCreated(created);
       setContent('');
       setNewFiles([]);
       setPreviewMode(false);
+      setVaultPassword('');
+      setVaultTitle('');
+      setVaultMode(false);
       localStorage.removeItem(DRAFT_KEY);
-      onNotify('已存入今日手账');
+      onNotify(vaultMode ? '已在本地 AES-256-GCM 加密后存入保险箱' : '已存入今日手账');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : '保存失败', 'error');
     } finally {
@@ -277,7 +373,7 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
 
   return (
     <section
-      className={`composer-card ${dragOver ? 'drag-over' : ''}`}
+      className={`composer-card ${dragOver ? 'drag-over' : ''} ${vaultMode ? 'vault-active' : ''}`}
       aria-label="快速随记"
       onDragOver={(e) => {
         e.preventDefault();
@@ -298,15 +394,54 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
           onClick={(e) => updateTagSuggest(e.currentTarget.value, e.currentTarget.selectionStart)}
           onPaste={handlePaste}
           onKeyDown={handleKeyDown}
-          placeholder="写下此刻的想法、链接或待办…（支持 Markdown、直接粘贴截图与 #标签）"
+          placeholder={
+            vaultMode
+              ? '输入银行卡号、助记词、核心密码或私密手记…（保存前将在浏览器本地 AES-256-GCM 加密，云端仅存密文）'
+              : '写下此刻的想法、链接或待办…（支持 Markdown、粘贴截图、抓取网页标题与 #标签）'
+          }
         />
       ) : (
         <div className="composer-preview">
           {content.trim() ? (
             <MarkdownBody content={content} />
           ) : (
-            <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: 14 }}>暂无预览内容</p>
+            <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: 15 }}>暂无预览内容</p>
           )}
+        </div>
+      )}
+
+      {vaultMode && (
+        <div className="composer-vault-bar">
+          <div className="composer-vault-fields">
+            <input
+              type="text"
+              className="input composer-vault-input"
+              value={vaultTitle}
+              onChange={(e) => setVaultTitle(e.target.value)}
+              placeholder="外显标题（不含隐私，如：招商银行工资卡）"
+            />
+            <div className="auth-pwd-wrap composer-vault-pwd">
+              <input
+                type={showVaultPwd ? 'text' : 'password'}
+                className="input auth-pwd-input composer-vault-input"
+                value={vaultPassword}
+                onChange={(e) => setVaultPassword(e.target.value)}
+                placeholder="设置独立解锁口令（至少 4 位，切勿遗忘）"
+              />
+              <button
+                type="button"
+                className="icon-btn auth-pwd-toggle"
+                onClick={() => setShowVaultPwd((v) => !v)}
+                title={showVaultPwd ? '隐藏口令' : '显示口令'}
+              >
+                {showVaultPwd ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+          </div>
+          <div className="composer-vault-hint">
+            <Lock size={12.5} />
+            <span>端到端加密已开启：口令不上传服务器，遗忘后无法找回</span>
+          </div>
         </div>
       )}
 
@@ -328,7 +463,7 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
               }}
             >
               <span>#{t.name}</span>
-              <span className="tabular" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+              <span className="tabular" style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
                 {t.count}
               </span>
             </button>
@@ -344,14 +479,14 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
               className="file-chip"
               title={`${f.name} (${formatBytes(f.size)})`}
             >
-              <Paperclip size={12} />
+              <Paperclip size={13} />
               <span>{f.name}</span>
               <button
                 type="button"
                 onClick={() => setNewFiles((prev) => prev.filter((_, i) => i !== idx))}
                 aria-label={`移除 ${f.name}`}
               >
-                <X size={12} />
+                <X size={13} />
               </button>
             </span>
           ))}
@@ -402,6 +537,14 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
             >
               <Paperclip size={15} strokeWidth={1.7} />
             </button>
+            <button
+              type="button"
+              className={`icon-btn ${vaultMode ? 'active vault-toggle-on' : ''}`}
+              title={vaultMode ? '关闭端到端加密' : '开启 AES-256-GCM 端到端加密保险箱'}
+              onClick={() => setVaultMode((v) => !v)}
+            >
+              <Lock size={15} strokeWidth={1.75} />
+            </button>
             <div style={{ position: 'relative' }} ref={tplWrapRef}>
               <button
                 type="button"
@@ -421,6 +564,10 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
                       onClick={() => {
                         setPreviewMode(false);
                         setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${tpl.body}` : tpl.body));
+                        if (tpl.suggestVault) {
+                          setVaultMode(true);
+                          if (!vaultTitle && tpl.vaultTitle) setVaultTitle(tpl.vaultTitle);
+                        }
                         setTplOpen(false);
                         window.setTimeout(() => textareaRef.current?.focus(), 30);
                       }}
@@ -455,6 +602,19 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
             />
           </div>
 
+          {detectedUrl && !vaultMode && (
+            <button
+              type="button"
+              className="composer-unfurl-btn"
+              disabled={unfurling}
+              onClick={() => void handleUnfurlDetectedUrl()}
+              title="自动抓取该网址的网页标题与摘要"
+            >
+              {unfurling ? <Loader2 size={13} /> : <Globe size={13} />}
+              <span>{unfurling ? '抓取中…' : '抓取标题'}</span>
+            </button>
+          )}
+
           <div className="segmented">
             <button
               type="button"
@@ -483,8 +643,10 @@ export const JournalComposer: React.FC<JournalComposerProps> = ({
             onClick={() => void submitForm()}
             disabled={submitting || uploadingImage}
           >
-            <Feather size={13.5} />
-            <span>{submitting ? '存入中…' : '记下来'}</span>
+            {vaultMode ? <Lock size={13.5} /> : <Feather size={13.5} />}
+            <span>
+              {submitting ? '存入中…' : vaultMode ? '加密存入' : '记下来'}
+            </span>
             <kbd className="kbd">⌘↵</kbd>
           </button>
         </div>

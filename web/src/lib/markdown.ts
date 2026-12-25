@@ -13,7 +13,7 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function renderMarkdown(raw: string): string {
+export function renderMarkdown(raw: string, highlightQuery?: string | null): string {
   if (!raw) return '';
 
   let taskIndex = 0;
@@ -71,7 +71,58 @@ export function renderMarkdown(raw: string): string {
   container.innerHTML = clean;
   enhanceStandaloneLinks(container);
   transformTagsInDom(container);
+  if (highlightQuery && highlightQuery.trim()) {
+    highlightTermsInDom(container, highlightQuery.trim());
+  }
   return container.innerHTML;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function highlightTermsInDom(root: HTMLElement, query: string): void {
+  const terms = query
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (terms.length === 0) return;
+
+  const re = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const textNodes: Text[] = [];
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    const parent = node.parentElement;
+    if (!parent) continue;
+    if (parent.closest('code, pre, button, script, style, mark')) continue;
+    if (node.nodeValue && re.test(node.nodeValue)) {
+      textNodes.push(node as Text);
+    }
+    re.lastIndex = 0;
+  }
+
+  for (const textNode of textNodes) {
+    const val = textNode.nodeValue || '';
+    re.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let lastIdx = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(val)) !== null) {
+      if (m.index > lastIdx) {
+        frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
+      }
+      const mark = document.createElement('mark');
+      mark.className = 'search-hit';
+      mark.textContent = m[0];
+      frag.appendChild(mark);
+      lastIdx = m.index + m[0].length;
+    }
+    if (lastIdx < val.length) {
+      frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+    }
+    textNode.parentNode?.replaceChild(frag, textNode);
+  }
 }
 
 function createLinkCard(anchor: HTMLAnchorElement): HTMLAnchorElement | null {
@@ -276,6 +327,13 @@ export function toggleTaskAtIndex(raw: string, targetIdx: number): string {
 }
 
 export function extractPreviewSnippet(raw: string, maxLen = 140): string {
+  if (/```memos-vault\s+v1:/i.test(raw)) {
+    const firstLine = (raw.split(/\r?\n/).find((l) => l.trim()) || '')
+      .replace(/^#+\s*/, '')
+      .replace(/^(?:🔒\s*)?(?:\[加密保险箱\]|加密保险箱)\s*[·:：-]?\s*/i, '')
+      .trim();
+    return firstLine ? `加密保险箱 · ${firstLine}` : '端到端加密保险箱笔记';
+  }
   const plain = raw
     .replace(/```[\s\S]*?```/g, ' [代码块] ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' [图片] ')
@@ -285,4 +343,33 @@ export function extractPreviewSnippet(raw: string, maxLen = 140): string {
     .trim();
   if (plain.length <= maxLen) return plain;
   return `${plain.slice(0, maxLen)}…`;
+}
+
+export function splitHighlightSegments(
+  text: string,
+  query?: string | null
+): Array<{ text: string; hit: boolean }> {
+  const q = (query || '').trim();
+  if (!q || !text) return [{ text, hit: false }];
+  const terms = q
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (terms.length === 0) return [{ text, hit: false }];
+
+  const re = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+  const out: Array<{ text: string; hit: boolean }> = [];
+  let lastIdx = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > lastIdx) {
+      out.push({ text: text.slice(lastIdx, m.index), hit: false });
+    }
+    out.push({ text: m[0], hit: true });
+    lastIdx = m.index + m[0].length;
+  }
+  if (lastIdx < text.length) {
+    out.push({ text: text.slice(lastIdx), hit: false });
+  }
+  return out.length > 0 ? out : [{ text, hit: false }];
 }

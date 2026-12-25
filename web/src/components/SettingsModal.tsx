@@ -6,8 +6,11 @@ import {
   DatabaseBackup,
   FileArchive,
   KeyRound,
+  LogOut,
   RefreshCw,
+  ShieldCheck,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type { UserSettings } from '../types/memo';
@@ -15,8 +18,9 @@ import { api } from '../lib/api';
 import { buildZipBlob, sanitizeFilename, triggerDownloadBlob } from '../lib/exportUtils';
 import {
   ATMOSPHERE_OPTIONS,
-  FONT_OPTIONS,
+  DENSITY_OPTIONS,
   type AtmosphereId,
+  type DensityMode,
   type FontStyle,
 } from '../lib/theme';
 
@@ -24,9 +28,12 @@ interface SettingsModalProps {
   open: boolean;
   settings: UserSettings | null;
   atmosphere: AtmosphereId;
-  fontStyle: FontStyle;
+  density: DensityMode;
+  fontStyle?: FontStyle;
   onChangeAtmosphere: (id: AtmosphereId) => void;
-  onChangeFontStyle: (font: FontStyle) => void;
+  onChangeDensity: (mode: DensityMode) => void;
+  onChangeFontStyle?: (font: FontStyle) => void;
+  onBackupImported?: () => void;
   onSave: (next: UserSettings) => Promise<void>;
   onClose: () => void;
   onNotify?: (msg: string, kind?: 'info' | 'error') => void;
@@ -36,9 +43,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   settings,
   atmosphere,
-  fontStyle,
+  density,
   onChangeAtmosphere,
-  onChangeFontStyle,
+  onChangeDensity,
+  onBackupImported,
   onSave,
   onClose,
   onNotify,
@@ -52,7 +60,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
   const [mcpLoading, setMcpLoading] = useState(false);
   const [exporting, setExporting] = useState<'json' | 'zip' | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [revokingSessions, setRevokingSessions] = useState(false);
+
   const bookmarkletRef = useRef<HTMLAnchorElement>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
 
   const originUrl =
     typeof window !== 'undefined' ? window.location.origin : 'https://memos.220779.xyz';
@@ -92,6 +104,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       bookmarkletRef.current.setAttribute('href', bookmarkletCode);
     }
   }, [open, bookmarkletCode]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [open, onClose]);
 
   const mcpClientConfig = useMemo(() => {
     const tokenVal = mcpToken || '<请先点击上方生成令牌>';
@@ -134,7 +155,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const res = await api.generateMcpToken();
       setMcpToken(res.token);
       if (res.endpoint) setMcpEndpoint(res.endpoint);
-      onNotify?.('已生成新的 Remote MCP 访问令牌');
+      onNotify?.('已生成全新 Remote MCP 访问令牌');
     } catch (err) {
       onNotify?.(err instanceof Error ? err.message : '生成令牌失败', 'error');
     } finally {
@@ -147,7 +168,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     try {
       await api.revokeMcpToken();
       setMcpToken(null);
-      onNotify?.('已吊销 MCP 访问令牌');
+      onNotify?.('MCP 访问令牌已吊销');
     } catch (err) {
       onNotify?.(err instanceof Error ? err.message : '吊销失败', 'error');
     } finally {
@@ -155,12 +176,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
-  const handleCopyText = async (text: string, label: string) => {
+  const handleCopyText = async (val: string, label: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(val);
       onNotify?.(`已复制${label}`);
     } catch {
       onNotify?.('复制失败', 'error');
+    }
+  };
+
+  const handleRevokeOtherDevices = async () => {
+    setRevokingSessions(true);
+    try {
+      const res = await api.revokeAllSessions();
+      onNotify?.(
+        res.revokedCount > 0
+          ? `已强制踢出 ${res.revokedCount} 台其他已登录设备，当前浏览器保持在线`
+          : '已刷新全局会话密钥，所有旧登录凭证已失效'
+      );
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : '注销会话失败', 'error');
+    } finally {
+      setRevokingSessions(false);
     }
   };
 
@@ -168,14 +205,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setExporting('json');
     try {
       const data = await api.exportBackup();
-      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const dateStr = new Date().toISOString().slice(0, 10);
       const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: 'application/json;charset=utf-8',
       });
       triggerDownloadBlob(blob, `memos-backup-${dateStr}.json`);
-      onNotify?.(`已导出 ${data.stats.notesCount} 条笔记与 ${data.stats.docsCount} 篇长文档`);
+      onNotify?.(`已导出 ${data.notes.length} 条笔记与 ${data.docs.length} 篇长文档`);
     } catch (err) {
-      onNotify?.(err instanceof Error ? err.message : '导出失败', 'error');
+      onNotify?.(err instanceof Error ? err.message : '导出备份失败', 'error');
     } finally {
       setExporting(null);
     }
@@ -185,30 +222,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setExporting('zip');
     try {
       const data = await api.exportBackup();
-      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const entries: Array<{ name: string; content: string }> = [
-        {
-          name: 'README.md',
-          content: `# Memos 个人知识库备份\n\n- 导出时间：${data.exportedAt}\n- 笔记数量：${data.stats.notesCount}\n- 长文档数量：${data.stats.docsCount}\n- 标签数量：${data.stats.tagsCount}\n`,
-        },
-        {
-          name: 'backup.json',
-          content: JSON.stringify(data, null, 2),
-        },
-      ];
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const entries: Array<{ name: string; content: string }> = [];
+
+      entries.push({
+        name: 'backup-full.json',
+        content: JSON.stringify(data, null, 2),
+      });
 
       for (const note of data.notes) {
-        const day = new Date(note.created_at).toISOString().slice(0, 10);
         const firstLine = note.content.split('\n').find((l) => l.trim()) || `memo-${note.id}`;
         const slug = sanitizeFilename(firstLine, `memo-${note.id}`);
+        const day = new Date(note.created_at).toISOString().slice(0, 10);
         const statusFlags = [
-          note.is_pinned ? 'pinned: true' : null,
-          note.is_favorited ? 'favorited: true' : null,
-          note.is_archived ? 'archived: true' : null,
+          note.is_pinned ? 'pinned: true' : '',
+          note.is_favorited ? 'favorited: true' : '',
+          note.is_archived ? 'archived: true' : '',
         ]
           .filter(Boolean)
           .join('\n');
-        const frontmatter = `---\nid: ${note.id}\ncreated_at: ${new Date(note.created_at).toISOString()}\nupdated_at: ${new Date(note.updated_at).toISOString()}\n${statusFlags ? `${statusFlags}\n` : ''}---\n\n`;
+        const frontmatter = `---\nid: ${note.id}\ncreated_at: ${new Date(
+          note.created_at
+        ).toISOString()}\nupdated_at: ${new Date(note.updated_at).toISOString()}\n${
+          statusFlags ? `${statusFlags}\n` : ''
+        }---\n\n`;
         entries.push({
           name: `notes/${day}-${note.id}-${slug}.md`,
           content: frontmatter + note.content,
@@ -235,11 +272,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const handleImportBackupFile = async (file: File) => {
+    setImporting(true);
+    try {
+      const text = await file.text();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new Error('请选择有效的 memos-backup-*.json 备份文件');
+      }
+      const res = await api.importBackup(parsed);
+      onBackupImported?.();
+      onNotify?.(
+        `恢复完成：新增 ${res.importedNotes} 条笔记、${res.importedDocs} 篇长文档（自动跳过 ${res.skippedNotes} 条重复项）`
+      );
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : '导入恢复失败', 'error');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3 className="modal-title">偏好设置</h3>
+          <h3 className="modal-title">偏好设置与安全中心</h3>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
             <X size={16} />
           </button>
@@ -272,16 +331,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div className="field" style={{ marginBottom: 0 }}>
-            <label>阅读字体（国内 CDN 加速）</label>
+            <label>画廊排版密度（全站字体已统一为微软雅黑）</label>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {FONT_OPTIONS.map((item) => (
+              {DENSITY_OPTIONS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  className={`btn ${fontStyle === item.id ? 'btn-primary' : ''}`}
-                  onClick={() => onChangeFontStyle(item.id)}
+                  className={`btn ${density === item.id ? 'btn-primary' : ''}`}
+                  onClick={() => onChangeDensity(item.id)}
+                  title={item.desc}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
                 </button>
               ))}
             </div>
@@ -306,7 +366,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    fontSize: 13.5,
+                    fontSize: 14,
                     color: 'var(--ink-primary)',
                     cursor: 'pointer',
                   }}
@@ -349,7 +409,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <input
                 id="imgur-cid"
                 type="text"
-                className="input mono"
+                className="input"
                 value={draft.imgurClientId || ''}
                 onChange={(e) => setDraft({ ...draft, imgurClientId: e.target.value })}
                 placeholder="输入 Imgur Client ID"
@@ -360,12 +420,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="settings-tool-box">
             <div className="settings-tool-head">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                <ShieldCheck size={15} />
+                <span>账户与会话安全</span>
+              </span>
+            </div>
+            <p className="settings-tool-desc">
+              登录防爆破限流已激活（连续输错 5 次自动锁定 10 分钟）。改密或更换设备后，可一键吊销其他设备上的 30 天免登录凭证。
+            </p>
+            <div className="settings-tool-actions">
+              <button
+                type="button"
+                className="btn"
+                disabled={revokingSessions}
+                onClick={() => void handleRevokeOtherDevices()}
+              >
+                <LogOut size={13} />
+                <span>{revokingSessions ? '正在注销…' : '注销所有其他已登录设备'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="settings-tool-box">
+            <div className="settings-tool-head">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                 <Bot size={15} />
                 <span>AI Remote MCP（云端外挂记忆库）</span>
               </span>
             </div>
             <p className="settings-tool-desc">
-              让本机 Antigravity、Codex、Claude Code 或 WorkBuddy 直接搜索、读取、写入你的云端 Memos。
+              让本机 Antigravity、Codex、Claude Code 或 WorkBuddy 直接检索和读写云端 Memos（加密保险箱笔记自动防覆盖）。
             </p>
             <div className="settings-tool-actions">
               <button
@@ -399,9 +482,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </>
               )}
             </div>
-            {mcpToken && (
-              <pre className="settings-code-preview">{mcpClientConfig}</pre>
-            )}
+            {mcpToken && <pre className="settings-code-preview">{mcpClientConfig}</pre>}
           </div>
 
           <div className="settings-tool-box">
@@ -441,17 +522,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="settings-tool-head">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                 <DatabaseBackup size={15} />
-                <span>全量数据备份与导出</span>
+                <span>全量数据备份与一键恢复</span>
               </span>
             </div>
             <p className="settings-tool-desc">
-              将云端 D1 全部笔记、标签与长文档一次性打包下载到本地留底。
+              支持导出完整 JSON 或 Markdown 压缩包，也可随时选回 JSON 备份文件自动去重合并恢复。
             </p>
             <div className="settings-tool-actions">
               <button
                 type="button"
                 className="btn"
-                disabled={exporting !== null}
+                disabled={exporting !== null || importing}
                 onClick={() => void handleExportJson()}
               >
                 <DatabaseBackup size={13} />
@@ -460,12 +541,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={exporting !== null}
+                disabled={exporting !== null || importing}
                 onClick={() => void handleExportMarkdownZip()}
               >
                 <FileArchive size={13} />
                 <span>{exporting === 'zip' ? '打包中…' : '导出 Markdown (.zip)'}</span>
               </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={importing || exporting !== null}
+                onClick={() => importFileRef.current?.click()}
+              >
+                <Upload size={13} />
+                <span>{importing ? '导入恢复中…' : '导入 JSON 恢复'}</span>
+              </button>
+              <input
+                ref={importFileRef}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImportBackupFile(f);
+                  e.target.value = '';
+                }}
+              />
             </div>
           </div>
         </div>
@@ -480,7 +581,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             disabled={saving}
             onClick={() => void handleSave()}
           >
-            {saving ? '保存中...' : '保存设置'}
+            {saving ? '保存中…' : '保存设置'}
           </button>
         </div>
       </div>

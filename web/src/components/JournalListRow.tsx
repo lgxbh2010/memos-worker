@@ -9,6 +9,7 @@ import {
   FileArchive,
   FileText,
   KeyRound,
+  Lock,
   Maximize2,
   Pencil,
   Pin,
@@ -17,12 +18,13 @@ import {
   Star,
 } from 'lucide-react';
 import type { Note } from '../types/memo';
-import { extractPreviewSnippet } from '../lib/markdown';
+import { extractPreviewSnippet, splitHighlightSegments } from '../lib/markdown';
 import { classifyNote, KIND_LABELS } from '../lib/noteClassifier';
 import { formatBytes, formatCardTime } from '../lib/time';
 
 interface JournalListRowProps {
   note: Note;
+  highlightQuery?: string | null;
   mergeMode: boolean;
   mergeSelected: boolean;
   onToggleMergeSelect: (id: number) => void;
@@ -30,8 +32,27 @@ interface JournalListRowProps {
   onNotify: (msg: string, kind?: 'info' | 'error') => void;
 }
 
+function HighlightText({ text, query }: { text: string; query?: string | null }) {
+  const segs = splitHighlightSegments(text, query);
+  if (segs.length === 1 && !segs[0].hit) return <>{text}</>;
+  return (
+    <>
+      {segs.map((s, i) =>
+        s.hit ? (
+          <mark key={i} className="search-hit">
+            {s.text}
+          </mark>
+        ) : (
+          <React.Fragment key={i}>{s.text}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
+
 export const JournalListRow: React.FC<JournalListRowProps> = ({
   note,
+  highlightQuery,
   mergeMode,
   mergeSelected,
   onToggleMergeSelect,
@@ -42,6 +63,9 @@ export const JournalListRow: React.FC<JournalListRowProps> = ({
   const classified = useMemo(() => classifyNote(note), [note]);
 
   const subtitle = useMemo(() => {
+    if (classified.isEncrypted) {
+      return 'AES-256-GCM 端到端加密保护 · 点击输入口令解锁';
+    }
     if (classified.kind === 'bookmark') {
       const parts = [classified.host];
       if (classified.description) parts.push(classified.description.replace(/\s+/g, ' '));
@@ -72,6 +96,9 @@ export const JournalListRow: React.FC<JournalListRowProps> = ({
       : classified.title;
 
   const renderIcon = () => {
+    if (classified.isEncrypted) {
+      return <Lock size={16} />;
+    }
     if (classified.kind === 'bookmark' && classified.host && !faviconFailed) {
       return (
         <img
@@ -122,10 +149,18 @@ export const JournalListRow: React.FC<JournalListRowProps> = ({
       }}
     >
       <div className="list-row-left">
-        <div className={`list-row-icon ${classified.kind}`}>{renderIcon()}</div>
+        <div className={`list-row-icon ${classified.kind} ${classified.isEncrypted ? 'encrypted' : ''}`}>
+          {renderIcon()}
+        </div>
         <div className="list-row-main">
-          <div className="list-row-title">{primaryTitle}</div>
-          {subtitle && <div className="list-row-sub">{subtitle}</div>}
+          <div className="list-row-title">
+            <HighlightText text={primaryTitle} query={highlightQuery} />
+          </div>
+          {subtitle && (
+            <div className="list-row-sub">
+              <HighlightText text={subtitle} query={highlightQuery} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -133,8 +168,8 @@ export const JournalListRow: React.FC<JournalListRowProps> = ({
         {Boolean(note.is_pinned) && <Pin size={13} style={{ color: 'var(--accent)' }} />}
         {Boolean(note.is_favorited) && <Star size={13} style={{ color: 'var(--star-color)' }} />}
 
-        <span className={`kind-badge ${classified.kind}`}>
-          <span>{KIND_LABELS[classified.kind]}</span>
+        <span className={`kind-badge ${classified.kind} ${classified.isEncrypted ? 'encrypted' : ''}`}>
+          <span>{classified.isEncrypted ? '保险箱' : KIND_LABELS[classified.kind]}</span>
         </span>
 
         <span className="journal-date-text tabular" style={{ minWidth: 96, textAlign: 'right' }}>
@@ -167,17 +202,21 @@ export const JournalListRow: React.FC<JournalListRowProps> = ({
                 <Download size={14} />
               </a>
             )}
-            <button type="button" className="icon-btn" title="复制原文" onClick={handleCopy}>
-              <Copy size={13.5} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              title="编辑"
-              onClick={() => onOpenReader(note, true)}
-            >
-              <Pencil size={13.5} />
-            </button>
+            {!classified.isEncrypted && (
+              <>
+                <button type="button" className="icon-btn" title="复制原文" onClick={handleCopy}>
+                  <Copy size={13.5} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title="编辑"
+                  onClick={() => onOpenReader(note, true)}
+                >
+                  <Pencil size={13.5} />
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="icon-btn"

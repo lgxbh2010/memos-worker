@@ -142,8 +142,17 @@ async function handleApiRequest(request, env) {
 	if (pathname === '/api/mcp/token') {
 		return handleMcpTokenManage(request, env);
 	}
+	if (request.method === 'POST' && pathname === '/api/sessions/revoke-all') {
+		return handleRevokeAllSessions(request, env);
+	}
 	if (request.method === 'GET' && pathname === '/api/export') {
 		return handleExportBackup(request, env);
+	}
+	if (request.method === 'POST' && pathname === '/api/import') {
+		return handleImportBackup(request, env);
+	}
+	if (request.method === 'GET' && pathname === '/api/unfurl') {
+		return handleUnfurlUrl(request, env);
 	}
 	if (request.method === 'POST' && pathname === '/api/upload/image') {
 		return handleStandaloneImageUpload(request, env);
@@ -273,7 +282,7 @@ async function handleTimelineRequest(request, env) {
 	}
 }
 /**
- * 处理全文搜索请求，支持分页和叠加筛选条件
+ * 处理全文搜索请求，支持 FTS5 + LIKE 中文子串/单字双引擎兜底、分页和叠加筛选条件
  */
 async function handleSearchRequest(request, env) {
 	const { searchParams } = new URL(request.url);
@@ -281,75 +290,116 @@ async function handleSearchRequest(request, env) {
 
 	// 1. 如果搜索查询为空或只包含空格，则将请求委托给 handleNotesList
 	if (!query || query.trim().length === 0) {
-		// 直接调用 handleNotesList 并返回其结果，实现无缝回退
 		return handleNotesList(request, env);
 	}
-	// 2. 保留对过短查询的检查
-	if (query.trim().length < 2) {
-		return jsonResponse({ notes: [], hasMore: false });
-	}
 
-	// --- 引入分页逻辑 ---
-	const page = parseInt(searchParams.get('page') || '1');
+	const trimmed = query.trim();
+	const page = Math.max(parseInt(searchParams.get('page') || '1', 10) || 1, 1);
 	const offset = (page - 1) * NOTES_PER_PAGE;
 	const limit = NOTES_PER_PAGE;
 	const tagName = searchParams.get('tag');
 	const startTimestamp = searchParams.get('startTimestamp');
 	const endTimestamp = searchParams.get('endTimestamp');
 	const isFavoritesMode = searchParams.get('favorites') === 'true';
+	const isArchivedMode = searchParams.get('archived') === 'true';
 
 	const db = env.DB;
 	try {
-		// Escape double quotes and wrap in double quotes to handle hyphens and other special characters
-		// This treats the query as a literal phrase prefix.
-		const escapedQuery = query.replace(/"/g, '""');
-		let whereClauses = ["notes_fts MATCH ?"];
-		let bindings = [`"${escapedQuery}"*`];
-		let joinClause = "";
+		const baseWhere = [isArchivedMode ? 'n.is_archived = 1' : 'n.is_archived = 0'];
+		const baseBindings = [];
+		let joinClause = '';
+
 		if (isFavoritesMode) {
-			whereClauses.push("n.is_favorited = 1");
+			baseWhere.push('n.is_favorited = 1');
 		}
 		if (startTimestamp && endTimestamp) {
-			const startMs = parseInt(startTimestamp);
-			const endMs = parseInt(endTimestamp);
+			const startMs = parseInt(startTimestamp, 10);
+			const endMs = parseInt(endTimestamp, 10);
 			if (!isNaN(startMs) && !isNaN(endMs)) {
-				whereClauses.push("n.updated_at >= ? AND n.updated_at < ?");
-				bindings.push(startMs, endMs);
+				baseWhere.push('n.updated_at >= ? AND n.updated_at < ?');
+				baseBindings.push(startMs, endMs);
 			}
 		}
 		if (tagName) {
 			joinClause = `
-                JOIN note_tags nt ON n.id = nt.note_id
-                JOIN tags t ON nt.tag_id = t.id
-            `;
-			whereClauses.push("t.name = ?");
-			bindings.push(tagName);
+				JOIN note_tags nt ON n.id = nt.note_id
+				JOIN tags t ON nt.tag_id = t.id
+			`;
+			baseWhere.push('t.name = ?');
+			baseBindings.push(tagName);
 		}
 
-		const whereString = whereClauses.join(" AND ");
-		const stmt = db.prepare(`
-            SELECT n.* FROM notes n
-            JOIN notes_fts fts ON n.id = fts.rowid
-            ${joinClause}
-            WHERE ${whereString}
-            ORDER BY rank
-            LIMIT ? OFFSET ?
-        `);
+		const likeEscaped = trimmed.replace(/[\\%_]/g, '\\$&');
+		const likePattern = `%${likeEscaped}%`;
 
-		bindings.push(limit + 1, offset);
-		const { results: notesPlusOne } = await stmt.bind(...bindings).all();
+		let notesPlusOne = [];
+		let usedFtsHybrid = false;
+
+		if (trimmed.length >= 2) {
+			try {
+				const escapedFts = trimmed.replace(/"/g, '""');
+				const ftsMatch = `"${escapedFts}"*`;
+				const hybridWhere = [
+					...baseWhere,
+					`(n.id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?) OR n.content LIKE ? ESCAPE '\\' OR n.files LIKE ? ESCAPE '\\')`,
+				].join(' AND ');
+
+				const stmt = db.prepare(`
+					SELECT n.* FROM notes n
+					${joinClause}
+					WHERE ${hybridWhere}
+					ORDER BY
+						CASE WHEN n.id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?) THEN 0 ELSE 1 END,
+						n.is_pinned DESC,
+						n.updated_at DESC
+					LIMIT ? OFFSET ?
+				`);
+
+				const res = await stmt
+					.bind(...baseBindings, ftsMatch, likePattern, likePattern, ftsMatch, limit + 1, offset)
+					.all();
+				notesPlusOne = res.results || [];
+				usedFtsHybrid = true;
+			} catch (ftsErr) {
+				console.warn('FTS hybrid fallback to LIKE:', ftsErr.message);
+				usedFtsHybrid = false;
+			}
+		}
+
+		if (!usedFtsHybrid) {
+			const likeWhere = [
+				...baseWhere,
+				`(n.content LIKE ? ESCAPE '\\' OR n.files LIKE ? ESCAPE '\\')`,
+			].join(' AND ');
+
+			const stmt = db.prepare(`
+				SELECT n.* FROM notes n
+				${joinClause}
+				WHERE ${likeWhere}
+				ORDER BY n.is_pinned DESC, n.updated_at DESC
+				LIMIT ? OFFSET ?
+			`);
+			const res = await stmt
+				.bind(...baseBindings, likePattern, likePattern, limit + 1, offset)
+				.all();
+			notesPlusOne = res.results || [];
+		}
 
 		const hasMore = notesPlusOne.length > limit;
 		const notes = notesPlusOne.slice(0, limit);
 
-		notes.forEach(note => {
+		notes.forEach((note) => {
 			if (typeof note.files === 'string') {
-				try { note.files = JSON.parse(note.files); } catch (e) { note.files = []; }
+				try {
+					note.files = JSON.parse(note.files);
+				} catch {
+					note.files = [];
+				}
 			}
 		});
 		return jsonResponse({ notes, hasMore });
 	} catch (e) {
-		console.error("Search Error:", e.message);
+		console.error('Search Error:', e.message);
 		return jsonResponse({ error: 'Database Error', message: e.message }, 500);
 	}
 }
@@ -379,7 +429,7 @@ async function handleTagsList(request, env) {
 }
 
 /**
- * 检查 Session Cookie 是否有效
+ * 检查 Session Cookie 是否有效（同时校验全局 session_epoch 以支持一键吊销旧设备）
  */
 async function isSessionAuthenticated(request, env) {
 	const cookieHeader = request.headers.get('Cookie');
@@ -391,30 +441,147 @@ async function isSessionAuthenticated(request, env) {
 	if (!sessionCookie) return null;
 	const sessionId = sessionCookie.split('=')[1];
 	if (!sessionId) return null;
-	const session = await env.NOTES_KV.get(`session:${sessionId}`, 'json');
-	return session || null;
+	const [session, epochRaw] = await Promise.all([
+		env.NOTES_KV.get(`session:${sessionId}`, 'json'),
+		env.NOTES_KV.get('session_epoch'),
+	]);
+	if (!session) return null;
+	const epoch = epochRaw ? parseInt(epochRaw, 10) : 0;
+	if (epoch && (!session.loggedInAt || session.loggedInAt < epoch)) {
+		await env.NOTES_KV.delete(`session:${sessionId}`);
+		return null;
+	}
+	return session;
 }
 
+function getClientIp(request) {
+	return (
+		request.headers.get('CF-Connecting-IP') ||
+		request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+		'global'
+	);
+}
+
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_LOCK_MS = 10 * 60 * 1000; // 10 分钟安全冷却
+const LOGIN_WINDOW_TTL = 900; // 15 分钟窗口
+
 /**
- * 处理登录请求
+ * 处理登录请求（内置 IP 级防暴力破解冷却机制）
  */
 async function handleLogin(request, env) {
+	const ip = getClientIp(request);
+	const rlKey = `login_rl:${ip}`;
+
 	try {
+		const rlData = await env.NOTES_KV.get(rlKey, 'json');
+		const now = Date.now();
+		if (rlData?.lockedUntil && rlData.lockedUntil > now) {
+			const remainMin = Math.max(1, Math.ceil((rlData.lockedUntil - now) / 60000));
+			return jsonResponse(
+				{
+					error: 'Too many login attempts',
+					message: `连续密码错误次数过多，已触发防爆破保护，请 ${remainMin} 分钟后再试`,
+				},
+				429
+			);
+		}
+
 		const { username, password } = await request.json();
 		if (username === env.USERNAME && password === env.PASSWORD) {
+			await env.NOTES_KV.delete(rlKey);
 			const sessionId = crypto.randomUUID();
 			const sessionData = { username, loggedInAt: Date.now() };
 			await env.NOTES_KV.put(`session:${sessionId}`, JSON.stringify(sessionData), {
 				expirationTtl: SESSION_DURATION_SECONDS,
 			});
 			const headers = new Headers();
-			headers.append('Set-Cookie', `${SESSION_COOKIE}=${sessionId}; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DURATION_SECONDS}`);
+			headers.append(
+				'Set-Cookie',
+				`${SESSION_COOKIE}=${sessionId}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DURATION_SECONDS}`
+			);
 			return jsonResponse({ success: true }, 200, headers);
 		}
+
+		const nextCount = (rlData?.count || 0) + 1;
+		if (nextCount >= LOGIN_MAX_ATTEMPTS) {
+			await env.NOTES_KV.put(
+				rlKey,
+				JSON.stringify({ count: nextCount, lockedUntil: now + LOGIN_LOCK_MS }),
+				{ expirationTtl: LOGIN_WINDOW_TTL }
+			);
+			return jsonResponse(
+				{
+					error: 'Too many login attempts',
+					message: '连续输错密码 5 次，已自动锁定 10 分钟以保护账户安全',
+				},
+				429
+			);
+		}
+
+		await env.NOTES_KV.put(
+			rlKey,
+			JSON.stringify({ count: nextCount, lockedUntil: 0 }),
+			{ expirationTtl: LOGIN_WINDOW_TTL }
+		);
+		return jsonResponse(
+			{
+				error: 'Invalid credentials',
+				message: `用户名或密码错误（剩余 ${LOGIN_MAX_ATTEMPTS - nextCount} 次尝试机会）`,
+			},
+			401
+		);
 	} catch (e) {
-		console.error("Login Error:", e.message);
+		console.error('Login Error:', e.message);
+		return jsonResponse({ error: 'Invalid credentials', message: '登录请求格式无效' }, 400);
 	}
-	return jsonResponse({ error: 'Invalid credentials' }, 401);
+}
+
+/**
+ * 一键注销所有其他已登录设备的 Session，并为当前设备签发全新会话
+ */
+async function handleRevokeAllSessions(request, env) {
+	try {
+		const currentSession = await isSessionAuthenticated(request, env);
+		const username = currentSession?.username || env.USERNAME || 'admin';
+		const now = Date.now();
+
+		await env.NOTES_KV.put('session_epoch', String(now));
+
+		let revokedCount = 0;
+		try {
+			const listed = await env.NOTES_KV.list({ prefix: 'session:' });
+			const keys = (listed?.keys || []).map((k) => k.name);
+			revokedCount = keys.length;
+			await Promise.all(keys.map((name) => env.NOTES_KV.delete(name)));
+		} catch (listErr) {
+			console.warn('KV list sessions warning:', listErr.message);
+		}
+
+		const freshSessionId = crypto.randomUUID();
+		await env.NOTES_KV.put(
+			`session:${freshSessionId}`,
+			JSON.stringify({ username, loggedInAt: now + 1 }),
+			{ expirationTtl: SESSION_DURATION_SECONDS }
+		);
+
+		const headers = new Headers();
+		headers.append(
+			'Set-Cookie',
+			`${SESSION_COOKIE}=${freshSessionId}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_DURATION_SECONDS}`
+		);
+		return jsonResponse(
+			{
+				success: true,
+				revokedCount: Math.max(0, revokedCount - 1),
+			},
+			200,
+			headers
+		);
+	} catch (e) {
+		console.error('Revoke Sessions Error:', e.message);
+		return jsonResponse({ error: 'Failed to revoke sessions', message: e.message }, 500);
+	}
 }
 
 /**
@@ -652,6 +819,10 @@ async function handleNoteDetail(request, noteId, env) {
 		}
 
 		switch (request.method) {
+			case 'GET': {
+				return jsonResponse(existingNote);
+			}
+
 			case 'PUT': {
 				const formData = await request.formData();
 				const shouldUpdateTimestamp = formData.get('update_timestamp') !== 'false';
@@ -1572,7 +1743,8 @@ async function handleDocsNodeDelete(request, nodeId, env) {
 async function handleDocsNodeMove(request, nodeId, env) {
 	const db = env.DB;
 	try {
-		const { new_parent_id } = await request.json();
+		const body = await request.json();
+		const new_parent_id = body.new_parent_id !== undefined ? body.new_parent_id : (body.parent_id ?? null);
 		const nodeToMove = await db.prepare("SELECT * FROM nodes WHERE id = ?").bind(nodeId).first();
 
 		// --- Validation ---
@@ -1627,7 +1799,8 @@ async function handleDocsNodeMove(request, nodeId, env) {
 async function handleDocsNodeRename(request, nodeId, env) {
 	const db = env.DB;
 	try {
-		const { new_title } = await request.json();
+		const body = await request.json();
+		const new_title = body.new_title ?? body.title;
 
 		// 验证 new_title 是否存在且不为空
 		if (!new_title || typeof new_title !== 'string' || new_title.trim() === '') {
@@ -2163,6 +2336,285 @@ async function handleExportBackup(request, env) {
 	}
 }
 
+function isPrivateOrLocalHostname(hostname) {
+	const h = String(hostname || '').trim().toLowerCase();
+	if (!h) return true;
+	if (
+		h === 'localhost' ||
+		h === '0.0.0.0' ||
+		h === '[::1]' ||
+		h === '::1' ||
+		h.endsWith('.local') ||
+		h.endsWith('.internal') ||
+		h.endsWith('.lan')
+	) {
+		return true;
+	}
+	if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^0\./.test(h)) {
+		return true;
+	}
+	const m172 = h.match(/^172\.(\d{1,3})\./);
+	if (m172) {
+		const second = parseInt(m172[1], 10);
+		if (second >= 16 && second <= 31) return true;
+	}
+	return false;
+}
+
+function decodeHtmlEntities(str) {
+	if (!str) return '';
+	return String(str)
+		.replace(/&amp;/gi, '&')
+		.replace(/&lt;/gi, '<')
+		.replace(/&gt;/gi, '>')
+		.replace(/&quot;/gi, '"')
+		.replace(/&#39;|&apos;/gi, "'")
+		.replace(/&nbsp;/gi, ' ')
+		.replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10) || 32))
+		.replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16) || 32))
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/**
+ * 自动抓取目标网页标题与简介（供速记框粘贴链接一键生成精美书签）
+ */
+async function handleUnfurlUrl(request, env) {
+	const { searchParams } = new URL(request.url);
+	const target = (searchParams.get('url') || '').trim();
+	if (!target) {
+		return jsonResponse({ error: 'Missing url parameter' }, 400);
+	}
+
+	let parsed;
+	try {
+		parsed = new URL(target);
+	} catch {
+		return jsonResponse({ error: 'Invalid URL', message: '无效的网址格式' }, 400);
+	}
+
+	if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+		return jsonResponse({ error: 'Unsupported protocol', message: '仅支持 HTTP/HTTPS 网址' }, 400);
+	}
+	if (isPrivateOrLocalHostname(parsed.hostname)) {
+		return jsonResponse({ error: 'Blocked host', message: '禁止抓取内网或本机地址' }, 400);
+	}
+
+	const host = parsed.hostname.replace(/^www\./i, '');
+	try {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 5500);
+		let res;
+		try {
+			res = await fetch(parsed.toString(), {
+				method: 'GET',
+				redirect: 'follow',
+				signal: controller.signal,
+				headers: {
+					'User-Agent':
+						'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+					Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+					'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+				},
+			});
+		} finally {
+			clearTimeout(timer);
+		}
+
+		if (!res.ok) {
+			return jsonResponse({
+				url: parsed.toString(),
+				host,
+				title: host,
+				description: '',
+				partial: true,
+			});
+		}
+
+		const reader = res.body?.getReader();
+		let html = '';
+		if (reader) {
+			const decoder = new TextDecoder('utf-8', { fatal: false });
+			let bytesRead = 0;
+			while (bytesRead < 98304) {
+				const { done, value } = await reader.read();
+				if (done || !value) break;
+				bytesRead += value.byteLength;
+				html += decoder.decode(value, { stream: true });
+				if (/<\/head>/i.test(html)) break;
+			}
+			try {
+				await reader.cancel();
+			} catch {
+				// ignore
+			}
+		} else {
+			html = (await res.text()).slice(0, 98304);
+		}
+
+		const ogTitle =
+			html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
+			html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i)?.[1];
+		const tagTitle = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+		const ogDesc =
+			html.match(/<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i)?.[1] ||
+			html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property=["']og:description["']|name=["']description["'])/i)?.[1];
+
+		const title = decodeHtmlEntities(ogTitle || tagTitle || host).slice(0, 140) || host;
+		const description = decodeHtmlEntities(ogDesc || '').slice(0, 180);
+
+		return jsonResponse({
+			url: parsed.toString(),
+			host,
+			title,
+			description,
+		});
+	} catch (e) {
+		return jsonResponse({
+			url: parsed.toString(),
+			host,
+			title: host,
+			description: '',
+			partial: true,
+		});
+	}
+}
+
+/**
+ * 导入恢复 JSON 备份（自动按内容去重合并，支持笔记、长文档与可选偏好设置）
+ */
+async function handleImportBackup(request, env) {
+	try {
+		const payload = await request.json();
+		if (!payload || typeof payload !== 'object') {
+			return jsonResponse({ error: 'Invalid backup JSON', message: '备份文件格式无效' }, 400);
+		}
+
+		const incomingNotes = Array.isArray(payload.notes) ? payload.notes : [];
+		const incomingDocs = Array.isArray(payload.docs) ? payload.docs : [];
+		const db = env.DB;
+
+		const existingRes = await db.prepare('SELECT content, created_at FROM notes').all();
+		const existingExact = new Set();
+		const existingContentSet = new Set();
+		for (const row of existingRes.results || []) {
+			const trimmed = String(row.content || '').trim();
+			if (trimmed) {
+				existingContentSet.add(trimmed);
+				existingExact.add(`${row.created_at}::${trimmed}`);
+			}
+		}
+
+		let importedNotes = 0;
+		let skippedNotes = 0;
+
+		// 按创建时间从早到晚导入，保持顺序自然
+		const sortedNotes = [...incomingNotes].sort(
+			(a, b) => (Number(a.created_at) || 0) - (Number(b.created_at) || 0)
+		);
+
+		for (const item of sortedNotes) {
+			const content = typeof item?.content === 'string' ? item.content : '';
+			const trimmed = content.trim();
+			if (!trimmed) {
+				skippedNotes++;
+				continue;
+			}
+			const createdAt = Number(item.created_at) || Date.now();
+			const updatedAt = Number(item.updated_at) || createdAt;
+			const exactKey = `${createdAt}::${trimmed}`;
+
+			if (existingExact.has(exactKey) || existingContentSet.has(trimmed)) {
+				skippedNotes++;
+				continue;
+			}
+
+			const isPinned = item.is_pinned ? 1 : 0;
+			const isFavorited = item.is_favorited ? 1 : 0;
+			const isArchived = item.is_archived ? 1 : 0;
+			const picUrls = extractImageUrls(content);
+
+			const { id: newId } = await db
+				.prepare(
+					"INSERT INTO notes (content, files, is_pinned, is_favorited, is_archived, created_at, updated_at, pics) VALUES (?, '[]', ?, ?, ?, ?, ?, ?) RETURNING id"
+				)
+				.bind(content, isPinned, isFavorited, isArchived, createdAt, updatedAt, picUrls)
+				.first();
+
+			if (newId) {
+				await processNoteTags(db, newId, content);
+				existingExact.add(exactKey);
+				existingContentSet.add(trimmed);
+				importedNotes++;
+			}
+		}
+
+		let importedDocs = 0;
+		let skippedDocs = 0;
+
+		if (incomingDocs.length > 0) {
+			const existingDocsRes = await db
+				.prepare('SELECT id FROM nodes')
+				.all()
+				.catch(() => ({ results: [] }));
+			const existingDocIds = new Set((existingDocsRes.results || []).map((d) => d.id));
+
+			// 先导入根节点与文件夹，再导入子节点，避免外键顺序冲突
+			const pendingDocs = incomingDocs.filter(
+				(d) => d && typeof d.id === 'string' && typeof d.title === 'string'
+			);
+			const sortedDocs = [...pendingDocs].sort((a, b) => {
+				const aRoot = a.parent_id ? 1 : 0;
+				const bRoot = b.parent_id ? 1 : 0;
+				if (aRoot !== bRoot) return aRoot - bRoot;
+				if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
+				return 0;
+			});
+
+			for (const doc of sortedDocs) {
+				if (existingDocIds.has(doc.id)) {
+					skippedDocs++;
+					continue;
+				}
+				const parentId =
+					doc.parent_id && existingDocIds.has(doc.parent_id) ? doc.parent_id : null;
+				const now = Date.now();
+				await db
+					.prepare(
+						'INSERT OR IGNORE INTO nodes (id, type, title, content, parent_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+					)
+					.bind(
+						doc.id,
+						doc.type === 'folder' ? 'folder' : 'file',
+						doc.title,
+						doc.type === 'folder' ? null : (doc.content ?? ''),
+						parentId,
+						Number(doc.created_at) || now,
+						Number(doc.updated_at) || now
+					)
+					.run();
+				existingDocIds.add(doc.id);
+				importedDocs++;
+			}
+		}
+
+		if (payload.restoreSettings && payload.settings && typeof payload.settings === 'object') {
+			await env.NOTES_KV.put('user_settings', JSON.stringify(payload.settings));
+		}
+
+		return jsonResponse({
+			success: true,
+			importedNotes,
+			skippedNotes,
+			importedDocs,
+			skippedDocs,
+		});
+	} catch (e) {
+		console.error('Import Backup Error:', e.message);
+		return jsonResponse({ error: 'Import failed', message: e.message }, 500);
+	}
+}
+
 const MCP_TOOLS = [
 	{
 		name: 'search_notes',
@@ -2240,6 +2692,12 @@ const MCP_TOOLS = [
 	},
 ];
 
+function annotateMcpNote(note) {
+	if (!note || typeof note !== 'object') return note;
+	const isEncrypted = typeof note.content === 'string' && /```memos-vault\s+v1:/i.test(note.content);
+	return isEncrypted ? { ...note, is_encrypted: true } : note;
+}
+
 async function executeMcpTool(name, args, env) {
 	const db = env.DB;
 	const params = args || {};
@@ -2277,7 +2735,7 @@ async function executeMcpTool(name, args, env) {
 				`).bind(`%${q}%`, limit).all();
 				results = likeRes.results || [];
 			}
-			return { count: results.length, notes: results };
+			return { count: results.length, notes: results.map(annotateMcpNote) };
 		}
 
 		case 'list_notes': {
@@ -2302,7 +2760,7 @@ async function executeMcpTool(name, args, env) {
 				ORDER BY n.is_pinned DESC, n.updated_at DESC
 				LIMIT ? OFFSET ?
 			`).bind(...bindings).all();
-			return { page, count: (res.results || []).length, notes: res.results || [] };
+			return { page, count: (res.results || []).length, notes: (res.results || []).map(annotateMcpNote) };
 		}
 
 		case 'get_note': {
@@ -2310,7 +2768,7 @@ async function executeMcpTool(name, args, env) {
 			if (isNaN(id)) throw new Error('Invalid note id');
 			const note = await db.prepare('SELECT * FROM notes WHERE id = ?').bind(id).first();
 			if (!note) throw new Error(`Note #${id} not found`);
-			return note;
+			return annotateMcpNote(note);
 		}
 
 		case 'create_note': {
@@ -2333,6 +2791,13 @@ async function executeMcpTool(name, args, env) {
 			if (isNaN(id)) throw new Error('Invalid note id');
 			const existing = await db.prepare('SELECT * FROM notes WHERE id = ?').bind(id).first();
 			if (!existing) throw new Error(`Note #${id} not found`);
+			if (
+				params.content !== undefined &&
+				/```memos-vault\s+v1:/i.test(existing.content || '') &&
+				!params.allow_overwrite_encrypted
+			) {
+				throw new Error('Cannot overwrite encrypted vault note content via MCP');
+			}
 
 			const nextContent = params.content !== undefined ? String(params.content) : existing.content;
 			const nextPinned = params.is_pinned !== undefined ? (params.is_pinned ? 1 : 0) : existing.is_pinned;

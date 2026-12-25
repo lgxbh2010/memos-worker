@@ -16,9 +16,11 @@
             : 'paper';
         var theme = atmo === 'midnight' ? 'dark' : 'light';
         var font = localStorage.getItem('memos-font-v10') || 'sans';
+        var density = localStorage.getItem('memos-density-v13') || 'comfortable';
         root.setAttribute('data-atmosphere', atmo);
         root.setAttribute('data-theme', theme);
         root.setAttribute('data-font', font);
+        root.setAttribute('data-density', density);
       })();
     </script>
   </head>

@@ -84,6 +84,10 @@ export const api = {
     return requestJson<NotesResponse>(`/api/notes?${qs.toString()}`);
   },
 
+  getNote(id: number) {
+    return requestJson<Note>(`/api/notes/${id}`);
+  },
+
   searchNotes(params: {
     q: string;
     page?: number;
@@ -91,6 +95,7 @@ export const api = {
     startTimestamp?: number | null;
     endTimestamp?: number | null;
     favorites?: boolean;
+    archived?: boolean;
   }) {
     const qs = new URLSearchParams();
     qs.set('q', params.q);
@@ -101,6 +106,7 @@ export const api = {
       qs.set('endTimestamp', String(params.endTimestamp));
     }
     if (params.favorites) qs.set('favorites', 'true');
+    if (params.archived) qs.set('archived', 'true');
     return requestJson<NotesResponse>(`/api/search?${qs.toString()}`);
   },
 
@@ -309,5 +315,38 @@ export const api = {
       notes: Note[];
       docs: DocsNode[];
     }>('/api/export');
+  },
+
+  importBackup(payload: unknown) {
+    return requestJson<{
+      success: boolean;
+      importedNotes: number;
+      skippedNotes: number;
+      importedDocs: number;
+      skippedDocs: number;
+    }>('/api/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  unfurlUrl(url: string) {
+    return requestJson<{
+      url: string;
+      host: string;
+      title: string;
+      description: string;
+      partial?: boolean;
+    }>(`/api/unfurl?url=${encodeURIComponent(url)}`);
+  },
+
+  revokeAllSessions() {
+    return requestJson<{
+      success: boolean;
+      revokedCount: number;
+    }>('/api/sessions/revoke-all', {
+      method: 'POST',
+    });
   },
 };

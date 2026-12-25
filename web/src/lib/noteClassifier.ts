@@ -1,13 +1,16 @@
 import type { FileMeta, Note } from '../types/memo';
+import { isEncryptedVaultContent, parseEncryptedVaultMeta } from './cryptoVault';
 import { extractPreviewSnippet } from './markdown';
 
 export type NoteCardKind = 'bookmark' | 'vault' | 'file' | 'article' | 'quote' | 'note';
+export type SecretFieldKind = 'bankcard' | 'idcard' | 'pin' | 'token' | 'generic';
 
 export interface VaultField {
   label: string;
   value: string;
   isSecret: boolean;
   isLongToken: boolean;
+  secretKind?: SecretFieldKind;
 }
 
 export type FileCategory = 'archive' | 'script' | 'doc' | 'media' | 'other';
@@ -20,6 +23,8 @@ export interface FileEntryMeta {
 
 export interface ClassifiedNote {
   kind: NoteCardKind;
+  isEncrypted?: boolean;
+  encryptedTags?: string[];
   title: string;
   // bookmark
   url?: string;
@@ -49,9 +54,67 @@ export const KIND_LABELS: Record<NoteCardKind, string> = {
 const URL_RE = /https?:\/\/[^\s)<>\]"']+/i;
 const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/;
 const JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]+)?\b/;
-const SECRET_LABEL_RE = /(?:密码|password|pass|密钥|api\s*key|secret|token|令牌)/i;
+const BANK_CARD_VALUE_RE = /^(?:\d[ -]?){13,19}$/;
+const ID_CARD_VALUE_RE = /^[1-9]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx]$/;
+const BANK_CONTEXT_RE = /(?:银行|卡号|储蓄卡|信用卡|借记卡|开户行|支行|CVV|CVC|有效期|取款|支付密码)/i;
+
+const SECRET_LABEL_RE =
+  /(?:密码|password|pass|密钥|私钥|private\s*key|助记词|mnemonic|seed\s*phrase|恢复码|recovery|api\s*key|secret|token|令牌|银行卡|卡号|信用卡|储蓄卡|借记卡|card\s*(?:no|num|number)?|cvv|cvc|安全码|校验码|取款|支付|交易|pin|身份证|证件号|护照)/i;
 const CRED_LINE_RE =
-  /(?:密码|账号|用户名|username|password|api\s*key|token|令牌|密钥|ip\s*address|ssh\s*port|端口)/i;
+  /(?:密码|账号|用户名|username|password|api\s*key|token|令牌|密钥|私钥|助记词|银行卡|卡号|信用卡|储蓄卡|开户行|有效期|cvv|cvc|安全码|身份证|证件号|ip\s*address|ssh\s*port|端口)/i;
+
+function detectSecretKind(label: string, value: string): {
+  isSecret: boolean;
+  isLongToken: boolean;
+  secretKind?: SecretFieldKind;
+} {
+  const digitsOnly = value.replace(/[ -]/g, '');
+  const isBankCard =
+    (BANK_CARD_VALUE_RE.test(value.trim()) && /^\d{13,19}$/.test(digitsOnly) && /(?:卡|card|银行|account|账)/i.test(label)) ||
+    (/^(?:62|4\d|5[1-5]|3[47])\d{11,17}$/.test(digitsOnly) && !/端口|port|电话|手机|phone|tel/i.test(label));
+
+  if (isBankCard) {
+    return { isSecret: true, isLongToken: false, secretKind: 'bankcard' };
+  }
+
+  if (ID_CARD_VALUE_RE.test(value.trim()) || /(?:身份证|证件号|护照)/i.test(label)) {
+    return { isSecret: true, isLongToken: false, secretKind: 'idcard' };
+  }
+
+  if (/(?:cvv|cvc|安全码|校验码|pin|取款密码|支付密码|交易密码|查询密码)/i.test(label) && value.trim().length <= 8) {
+    return { isSecret: true, isLongToken: false, secretKind: 'pin' };
+  }
+
+  const isLong = value.trim().length >= 38;
+  const matchedSecret = SECRET_LABEL_RE.test(label) || isLong;
+  if (!matchedSecret) {
+    return { isSecret: false, isLongToken: false };
+  }
+  return {
+    isSecret: true,
+    isLongToken: isLong,
+    secretKind: isLong ? 'token' : 'generic',
+  };
+}
+
+export function maskVaultFieldValue(field: VaultField): string {
+  const raw = field.value.trim();
+  const digitsOnly = raw.replace(/[ -]/g, '');
+
+  if (field.secretKind === 'bankcard' || (/^\d{13,19}$/.test(digitsOnly) && /(?:卡|card)/i.test(field.label))) {
+    return `•••• •••• •••• ${digitsOnly.slice(-4)}`;
+  }
+  if (field.secretKind === 'idcard' && raw.length >= 10) {
+    return `${raw.slice(0, 4)}••••••••••${raw.slice(-4)}`;
+  }
+  if (field.secretKind === 'pin') {
+    return '•'.repeat(Math.max(3, Math.min(raw.length, 6)));
+  }
+  if ((field.secretKind === 'token' || field.isLongToken) && raw.length > 16) {
+    return `${raw.slice(0, 6)}••••••••${raw.slice(-4)}`;
+  }
+  return '••••••••••••';
+}
 
 function hashHost(str: string): number {
   let h = 0;
@@ -114,6 +177,7 @@ function parseVaultAndLines(lines: string[]): {
         value: jwtMatch[0],
         isSecret: true,
         isLongToken: true,
+        secretKind: 'token',
       });
       continue;
     }
@@ -124,11 +188,11 @@ function parseVaultAndLines(lines: string[]): {
       const label = kvMatch[1].trim();
       const val = stripOuterParens(kvMatch[2]);
       if (val && !URL_RE.test(val)) {
+        const meta = detectSecretKind(label, val);
         fields.push({
           label,
           value: val,
-          isSecret: SECRET_LABEL_RE.test(label) || val.length >= 44,
-          isLongToken: val.length >= 44,
+          ...meta,
         });
         continue;
       }
@@ -139,11 +203,24 @@ function parseVaultAndLines(lines: string[]): {
     if (parenKv) {
       const label = parenKv[1].trim();
       const val = parenKv[2].trim();
+      const meta = detectSecretKind(label, val);
       fields.push({
         label,
         value: val,
-        isSecret: SECRET_LABEL_RE.test(label) || val.length >= 36,
-        isLongToken: val.length >= 44,
+        ...meta,
+      });
+      continue;
+    }
+
+    // 3b. Bare 15-19 digit bank card number line
+    const bareDigits = raw.replace(/[ -]/g, '');
+    if (BANK_CARD_VALUE_RE.test(raw) && /^(?:62|4\d|5[1-5]|3[47])\d{13,17}$/.test(bareDigits)) {
+      fields.push({
+        label: '银行卡号',
+        value: raw,
+        isSecret: true,
+        isLongToken: false,
+        secretKind: 'bankcard',
       });
       continue;
     }
@@ -210,14 +287,49 @@ function parseUrlInfo(rawUrl: string): { url: string; host: string; path: string
   }
 }
 
+export function parsePlaintextVaultFields(rawText: string): {
+  title: string;
+  fields: VaultField[];
+  extraLines: string[];
+} {
+  const normalized = rawText
+    .replace(/\r?\n\s*([（(]?eyJ)/g, '$1')
+    .replace(/([A-Za-z0-9_-]{12,})\r?\n([A-Za-z0-9_-]{8,})/g, '$1$2');
+  const lines = normalized.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  return parseVaultAndLines(lines);
+}
+
 export function classifyNote(note: Note): ClassifiedNote {
   const raw = note.content || '';
   const trimmed = raw.trim();
   const files = (note.files || []).map(classifyFile);
+
+  // 0. Client-side E2EE Encrypted Vault Note
+  if (isEncryptedVaultContent(raw)) {
+    const encMeta = parseEncryptedVaultMeta(raw);
+    const encTitle = encMeta?.title || '私密加密记录';
+    return {
+      kind: 'vault',
+      isEncrypted: true,
+      encryptedTags: encMeta?.tags || [],
+      title: encTitle,
+      toneIndex: hashHost(encTitle),
+      fields: [],
+      extraLines: [],
+      files,
+    };
+  }
+
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
   const hasJwt = JWT_RE.test(raw);
   const hasIp = IPV4_RE.test(raw);
+  const hasBankCard =
+    BANK_CONTEXT_RE.test(raw) ||
+    lines.some((l) => {
+      const d = l.replace(/[ -]/g, '');
+      return BANK_CARD_VALUE_RE.test(l) && /^(?:62|4\d|5[1-5]|3[47])\d{13,17}$/.test(d);
+    });
   const credCount = lines.filter((l) => CRED_LINE_RE.test(l)).length;
   const firstUrlMatch = raw.match(URL_RE);
   const hasImage = /!\[[^\]]*\]\([^)]+\)/.test(raw);
@@ -286,8 +398,8 @@ export function classifyNote(note: Note): ClassifiedNote {
     };
   }
 
-  // 4. Vault / Server / Credential card
-  if (hasJwt || hasIp || credCount >= 2) {
+  // 4. Vault / Server / Bank Card / Credential card
+  if (hasJwt || hasIp || hasBankCard || credCount >= 2) {
     // Collapse accidental wrapped lines around parenthesized tokens (e.g., TMDB JWT)
     const normalizedText = raw.replace(/\r?\n\s*([（(]?eyJ)/g, '$1').replace(/([A-Za-z0-9_-]{12,})\r?\n([A-Za-z0-9_-]{8,})/g, '$1$2');
     const normLines = normalizedText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);

@@ -46,6 +46,15 @@ export const ShareModal: React.FC<ShareModalProps> = ({ note, onClose, onNotify 
     };
   }, [note, onNotify]);
 
+  useEffect(() => {
+    if (!note) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [note, onClose]);
+
   if (!note) return null;
 
   const handleUpdateTtl = async (nextTtl: number) => {
