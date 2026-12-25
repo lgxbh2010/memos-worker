@@ -96,6 +96,88 @@ function renderFileCategoryIcon(category: FileCategory) {
   }
 }
 
+function splitTitleAndTags(raw: string): { cleanText: string; tags: string[] } {
+  const tags: string[] = [];
+  const tagRe = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(raw)) !== null) {
+    const t = m[1];
+    if (t && !tags.includes(t)) tags.push(t);
+  }
+  const cleanText = raw
+    .replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  return { cleanText, tags };
+}
+
+function splitNoteHeadingAndBody(raw: string): {
+  title: string | null;
+  body: string;
+  tags: string[];
+} {
+  const lines = raw.split(/\r?\n/);
+  const tags: string[] = [];
+  const cleanLines: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^#[\p{L}\p{N}_-]+(?:\s+#[\p{L}\p{N}_-]+)*$/u.test(trimmed)) {
+      const m = trimmed.matchAll(/#([\p{L}\p{N}_-]+)/gu);
+      for (const hit of m) {
+        if (!tags.includes(hit[1])) tags.push(hit[1]);
+      }
+      continue;
+    }
+    cleanLines.push(line);
+  }
+
+  // Strip leading inline #tag on the very first non-empty line
+  let firstIdx = cleanLines.findIndex((l) => l.trim().length > 0);
+  if (firstIdx !== -1) {
+    const firstRaw = cleanLines[firstIdx];
+    const leadMatch = firstRaw.match(/^((?:#[\p{L}\p{N}_-]+\s+)+)(.+)$/u);
+    if (leadMatch) {
+      for (const hit of leadMatch[1].matchAll(/#([\p{L}\p{N}_-]+)/gu)) {
+        if (!tags.includes(hit[1])) tags.push(hit[1]);
+      }
+      cleanLines[firstIdx] = leadMatch[2].trim();
+    }
+  }
+
+  // Detect short plain-text first-line heading when followed by >= 1 body lines
+  firstIdx = cleanLines.findIndex((l) => l.trim().length > 0);
+  if (firstIdx !== -1) {
+    const firstTrim = cleanLines[firstIdx].trim();
+    const restText = cleanLines.slice(firstIdx + 1).join('\n').trim();
+    const isPlainHeading =
+      restText.length > 0 &&
+      firstTrim.length >= 2 &&
+      firstTrim.length <= 36 &&
+      !/^#{1,6}\s/.test(firstTrim) &&
+      !/^[-*+]\s/.test(firstTrim) &&
+      !/^\d+[.、]\s/.test(firstTrim) &&
+      !/^!\[/.test(firstTrim) &&
+      !/^```/.test(firstTrim) &&
+      !/https?:\/\//i.test(firstTrim) &&
+      !/[。！？；]$/.test(firstTrim);
+
+    if (isPlainHeading) {
+      return {
+        title: firstTrim,
+        body: restText,
+        tags,
+      };
+    }
+  }
+
+  return {
+    title: null,
+    body: cleanLines.join('\n').trim(),
+    tags,
+  };
+}
+
 function HighlightText({ text, query }: { text: string; query?: string | null }) {
   const segs = splitHighlightSegments(text, query);
   if (segs.length === 1 && !segs[0].hit) return <>{text}</>;
@@ -687,60 +769,79 @@ export const JournalCard: React.FC<JournalCardProps> = ({
           )}
         </div>
       ) : classified.kind === 'file' ? (
-        <div
-          style={{ display: 'flex', flexDirection: 'column', gap: 11 }}
-          onDoubleClick={() => {
-            if (!mergeMode) onOpenReader(note, true);
-          }}
-        >
-          {note.content.trim() && (
-            <h3 className="file-card-title">
-              <HighlightText text={note.content.trim()} query={highlightQuery} />
-            </h3>
-          )}
-          <div className="file-showcase-list" onClick={(e) => e.stopPropagation()}>
-            {classified.files.map(({ file, ext, category }) => (
-              <div key={file.id} className="file-showcase">
-                <div className={`file-icon-box ${category}`}>
-                  {renderFileCategoryIcon(category)}
-                  <span className="file-ext-tag">{ext.slice(0, 4)}</span>
-                </div>
-                <div className="file-meta-col">
-                  <span className="file-name-main" title={file.name}>
-                    <HighlightText text={file.name} query={highlightQuery} />
-                  </span>
-                  <span className="file-size-sub tabular">{formatBytes(file.size)}</span>
-                </div>
-                <div className="file-ops">
-                  <a
-                    className="icon-btn"
-                    href={`/api/files/${note.id}/${file.id}?preview=true`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="预览"
-                  >
-                    <ExternalLink size={14} />
-                  </a>
-                  <a
-                    className="icon-btn"
-                    href={`/api/files/${note.id}/${file.id}`}
-                    title="下载文件"
-                  >
-                    <Download size={14} />
-                  </a>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    title="复制公开分享链接"
-                    onClick={() => void handleShareAttachment(file.id)}
-                  >
-                    <Link2 size={14} />
-                  </button>
-                </div>
+        (() => {
+          const fileMeta = splitTitleAndTags(note.content.trim());
+          return (
+            <div
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+              onDoubleClick={() => {
+                if (!mergeMode) onOpenReader(note, true);
+              }}
+            >
+              {fileMeta.cleanText && (
+                <h3 className="file-card-title">
+                  <HighlightText text={fileMeta.cleanText} query={highlightQuery} />
+                </h3>
+              )}
+              <div className="file-showcase-list" onClick={(e) => e.stopPropagation()}>
+                {classified.files.map(({ file, ext, category }) => (
+                  <div key={file.id} className="file-showcase">
+                    <div className={`file-icon-box ${category}`}>
+                      {renderFileCategoryIcon(category)}
+                      <span className="file-ext-tag">{ext.slice(0, 4)}</span>
+                    </div>
+                    <div className="file-meta-col">
+                      <span className="file-name-main" title={file.name}>
+                        <HighlightText text={file.name} query={highlightQuery} />
+                      </span>
+                      <span className="file-size-sub tabular">{formatBytes(file.size)}</span>
+                    </div>
+                    <div className="file-ops">
+                      <a
+                        className="icon-btn"
+                        href={`/api/files/${note.id}/${file.id}?preview=true`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="预览"
+                      >
+                        <ExternalLink size={14} />
+                      </a>
+                      <a
+                        className="icon-btn"
+                        href={`/api/files/${note.id}/${file.id}`}
+                        title="下载文件"
+                      >
+                        <Download size={14} />
+                      </a>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="复制公开分享链接"
+                        onClick={() => void handleShareAttachment(file.id)}
+                      >
+                        <Link2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
+              {fileMeta.tags.length > 0 && (
+                <div className="card-tag-footer" onClick={(e) => e.stopPropagation()}>
+                  {fileMeta.tags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="memo-tag-pill"
+                      onClick={() => onTagClick(tag.toLowerCase())}
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()
       ) : classified.kind === 'article' ? (
         <div
           style={{ display: 'flex', flexDirection: 'column', gap: 11 }}
@@ -805,37 +906,61 @@ export const JournalCard: React.FC<JournalCardProps> = ({
           />
         </div>
       ) : (
-        <div
-          ref={bodyRef}
-          className={`journal-card-body ${isOverflowing ? 'clamped' : ''}`}
-          onDoubleClick={() => {
-            if (!mergeMode) onOpenReader(note, true);
-          }}
-        >
-          <MarkdownBody
-            content={note.content}
-            highlightQuery={highlightQuery}
-            onTagClick={onTagClick}
-            onToggleTask={(idx) => void handleToggleTask(idx)}
-            onImageClick={onImageClick}
-            onCopySuccess={() => onNotify('代码已复制')}
-          />
-          {isOverflowing && (
-            <div className="journal-card-fade">
-              <button
-                type="button"
-                className="read-more-link"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenReader(note, false);
-                }}
-              >
-                <span>阅读全文</span>
-                <ArrowRight size={13.5} />
-              </button>
+        (() => {
+          const noteLayout = splitNoteHeadingAndBody(note.content);
+          return (
+            <div
+              ref={bodyRef}
+              className={`journal-card-body ${isOverflowing ? 'clamped' : ''}`}
+              onDoubleClick={() => {
+                if (!mergeMode) onOpenReader(note, true);
+              }}
+            >
+              {noteLayout.title && (
+                <h3 className="note-auto-title">
+                  <HighlightText text={noteLayout.title} query={highlightQuery} />
+                </h3>
+              )}
+              <MarkdownBody
+                content={noteLayout.body || note.content}
+                highlightQuery={highlightQuery}
+                onTagClick={onTagClick}
+                onToggleTask={(idx) => void handleToggleTask(idx)}
+                onImageClick={onImageClick}
+                onCopySuccess={() => onNotify('代码已复制')}
+              />
+              {noteLayout.tags.length > 0 && (
+                <div className="card-tag-footer" onClick={(e) => e.stopPropagation()}>
+                  {noteLayout.tags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="memo-tag-pill"
+                      onClick={() => onTagClick(tag.toLowerCase())}
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {isOverflowing && (
+                <div className="journal-card-fade">
+                  <button
+                    type="button"
+                    className="read-more-link"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenReader(note, false);
+                    }}
+                  >
+                    <span>阅读全文</span>
+                    <ArrowRight size={13.5} />
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          );
+        })()
       )}
 
       {/* Attachments footer for non-'file' mixed notes */}

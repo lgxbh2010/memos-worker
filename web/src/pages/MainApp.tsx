@@ -731,18 +731,24 @@ export const MainApp: React.FC = () => {
                   </>
                 )}
 
-                {showTags &&
-                  tags.slice(0, 10).map((tag) => (
-                    <button
-                      key={tag.name}
-                      type="button"
-                      className={`tag-pill-btn ${activeTag === tag.name ? 'active' : ''}`}
-                      onClick={() => setActiveTag(activeTag === tag.name ? null : tag.name)}
-                    >
-                      <Hash size={12} />
-                      <span>{tag.name}</span>
-                    </button>
-                  ))}
+                {showTags && tags.length > 0 && (
+                  <>
+                    <span className="toolbar-divider" aria-hidden="true" />
+                    <div className="toolbar-tag-group">
+                      {tags.slice(0, 10).map((tag) => (
+                        <button
+                          key={tag.name}
+                          type="button"
+                          className={`tag-pill-btn ${activeTag === tag.name ? 'active' : ''}`}
+                          onClick={() => setActiveTag(activeTag === tag.name ? null : tag.name)}
+                        >
+                          <Hash size={11.5} />
+                          <span>{tag.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="toolbar-right">

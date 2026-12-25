@@ -2115,3 +2115,298 @@ html[data-density='compact'] .journal-card {
 html[data-density='compact'] .list-row {
   padding: 11px 18px;
 }
+
+/* =====================================================================
+ * 14. V14 卡片层次、标题排版与靛青标签体系精修
+ * ===================================================================== */
+
+/* 14.1 卡片外层层次：双层微高光 + 建筑投影，悬停浮起更立体 */
+.journal-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f7f8fb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(15, 19, 26, 0.14),
+    0 12px 28px -14px rgba(15, 19, 26, 0.34);
+  gap: 14px;
+  padding: 16px 22px 20px;
+}
+
+.journal-card:hover {
+  transform: translateY(-3px);
+  background: #ffffff;
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 14px rgba(15, 19, 26, 0.16),
+    0 22px 40px -16px rgba(15, 19, 26, 0.42);
+}
+
+html[data-atmosphere='midnight'] .journal-card,
+html[data-theme='dark'] .journal-card {
+  background: linear-gradient(180deg, #20232d 0%, #191b23 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 4px 12px rgba(0, 0, 0, 0.38),
+    0 18px 34px -18px rgba(0, 0, 0, 0.75);
+}
+
+html[data-atmosphere='midnight'] .journal-card:hover,
+html[data-theme='dark'] .journal-card:hover {
+  background: #232732;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* 14.2 卡片眉栏分区：微弱底线 + 柔和分类小签，视线一秒分层 */
+.journal-card-head {
+  padding-bottom: 11px;
+  border-bottom: 1px solid rgba(27, 31, 38, 0.068);
+  align-items: center;
+}
+
+html[data-atmosphere='midnight'] .journal-card-head,
+html[data-theme='dark'] .journal-card-head {
+  border-bottom-color: rgba(255, 255, 255, 0.075);
+}
+
+.journal-card-badges {
+  gap: 9px;
+}
+
+.journal-card-badges .kind-badge::after {
+  display: none;
+}
+
+.journal-card-badges .kind-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(27, 31, 38, 0.055) !important;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.journal-card-badges .kind-badge.article,
+.journal-card-badges .kind-badge.quote,
+.journal-card-badges .kind-badge.encrypted {
+  background: rgba(45, 93, 161, 0.095) !important;
+  color: var(--accent);
+}
+
+html[data-atmosphere='midnight'] .journal-card-badges .kind-badge,
+html[data-theme='dark'] .journal-card-badges .kind-badge {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-atmosphere='midnight'] .journal-card-badges .kind-badge.article,
+html[data-atmosphere='midnight'] .journal-card-badges .kind-badge.quote,
+html[data-atmosphere='midnight'] .journal-card-badges .kind-badge.encrypted,
+html[data-theme='dark'] .journal-card-badges .kind-badge.article,
+html[data-theme='dark'] .journal-card-badges .kind-badge.quote,
+html[data-theme='dark'] .journal-card-badges .kind-badge.encrypted {
+  background: rgba(96, 152, 230, 0.16) !important;
+  color: var(--accent);
+}
+
+.journal-date-text {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  letter-spacing: 0.01em;
+}
+
+/* 14.3 卡片内标题与正文清晰阶梯 */
+.note-auto-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.44;
+  letter-spacing: -0.012em;
+  color: var(--ink-primary);
+}
+
+.vault-title,
+.file-card-title,
+.article-headline {
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.42;
+  letter-spacing: -0.014em;
+  color: var(--ink-primary);
+}
+
+.md-content {
+  font-size: 14.75px;
+  line-height: 1.76;
+  color: #2f3642;
+}
+
+html[data-atmosphere='midnight'] .md-content,
+html[data-theme='dark'] .md-content {
+  color: #dce2ec;
+}
+
+.quote-body {
+  padding: 6px 14px 6px 15px;
+  border-left: 3px solid var(--accent);
+  background: linear-gradient(90deg, rgba(45, 93, 161, 0.065) 0%, rgba(45, 93, 161, 0.01) 100%);
+  border-radius: 0 8px 8px 0;
+}
+
+html[data-atmosphere='midnight'] .quote-body,
+html[data-theme='dark'] .quote-body {
+  background: linear-gradient(90deg, rgba(96, 152, 230, 0.13) 0%, rgba(96, 152, 230, 0.015) 100%);
+}
+
+/* 14.4 统一精致靛青标签体系（替代跳脱的薄荷绿） */
+.md-content .memo-tag-pill,
+.card-tag-footer .memo-tag-pill,
+.vault-tag-row .memo-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  margin: 0 4px 0 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--accent);
+  background: rgba(45, 93, 161, 0.08);
+  border: 1px solid rgba(45, 93, 161, 0.16);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-quiet),
+    border-color var(--dur-fast) var(--ease-quiet),
+    color var(--dur-fast) var(--ease-quiet);
+}
+
+.md-content .memo-tag-pill:hover,
+.card-tag-footer .memo-tag-pill:hover,
+.vault-tag-row .memo-tag-pill:hover {
+  background: rgba(45, 93, 161, 0.15);
+  border-color: rgba(45, 93, 161, 0.3);
+  color: var(--accent-hover);
+}
+
+html[data-atmosphere='midnight'] .md-content .memo-tag-pill,
+html[data-atmosphere='midnight'] .card-tag-footer .memo-tag-pill,
+html[data-atmosphere='midnight'] .vault-tag-row .memo-tag-pill,
+html[data-theme='dark'] .md-content .memo-tag-pill,
+html[data-theme='dark'] .card-tag-footer .memo-tag-pill,
+html[data-theme='dark'] .vault-tag-row .memo-tag-pill {
+  color: #8ab8f5;
+  background: rgba(96, 152, 230, 0.14);
+  border-color: rgba(96, 152, 230, 0.28);
+}
+
+.card-tag-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(27, 31, 38, 0.09);
+}
+
+html[data-atmosphere='midnight'] .card-tag-footer,
+html[data-theme='dark'] .card-tag-footer {
+  border-top-color: rgba(255, 255, 255, 0.09);
+}
+
+/* 14.5 顶部筛选轨：分类与标签之间增加清晰竖线分隔 */
+.toolbar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px 11px;
+  background: rgba(255, 255, 255, 0.26);
+  flex-shrink: 0;
+}
+
+html[data-atmosphere='slate'] .toolbar-divider {
+  background: var(--border-strong);
+}
+
+.toolbar-tag-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .toolbar-tag-group .tag-pill-btn,
+html[data-atmosphere='paper'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .toolbar-tag-group .tag-pill-btn:hover,
+html[data-atmosphere='paper'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+
+html:not([data-atmosphere]):not([data-theme='dark']) .gallery-toolbar .toolbar-tag-group .tag-pill-btn.active,
+html[data-atmosphere='paper'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn.active {
+  background: #f9fafb;
+  border-color: #f9fafb;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+html[data-atmosphere='slate'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn,
+html[data-atmosphere='midnight'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn,
+html[data-theme='dark'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-warm);
+}
+
+html[data-atmosphere='slate'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn.active,
+html[data-atmosphere='midnight'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn.active,
+html[data-theme='dark'] .gallery-toolbar .toolbar-tag-group .tag-pill-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 14.6 Hero 卡片同步提升质感 */
+.composer-card,
+.walk-ribbon-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f7f8fb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 6px rgba(15, 19, 26, 0.14),
+    0 14px 32px -14px rgba(15, 19, 26, 0.34);
+}
+
+html[data-atmosphere='midnight'] .composer-card,
+html[data-atmosphere='midnight'] .walk-ribbon-card,
+html[data-theme='dark'] .composer-card,
+html[data-theme='dark'] .walk-ribbon-card {
+  background: linear-gradient(180deg, #20232d 0%, #191b23 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+@media (max-width: 720px) {
+  .toolbar-divider {
+    display: none;
+  }
+
+  .toolbar-tag-group {
+    margin-bottom: 6px;
+  }
+}
